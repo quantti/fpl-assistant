@@ -172,7 +172,10 @@ jobs:
       - name: Run the backend suite
         if: steps.scope.outputs.docs_only != 'true'
         working-directory: backend
-        run: ./gradlew test
+        # Hosted test compilation exceeded the local daemon's heap; leave local limits unchanged.
+        run: >-
+          ./gradlew test
+          -Dorg.gradle.jvmargs="-Xms64m -Xmx768m -XX:MaxMetaspaceSize=192m -XX:ReservedCodeCacheSize=64m -XX:ActiveProcessorCount=2 -XX:+UseSerialGC"
 
       # KAR-42: CI has shown an intermittent ConcurrentModificationException with no retained
       # evidence to diagnose it from. Upload on failure too (always(), not just success), without
