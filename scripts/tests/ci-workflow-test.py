@@ -36,6 +36,8 @@ class CiWorkflowTest(unittest.TestCase):
         self.assertIn("if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'", test)
         self.assertNotIn("concurrency:", test)  # Shared groups can replace pending master jobs.
         self.assertIn("./gradlew test", test)
+        self.assertRegex(test, r'./gradlew test\s+-Dorg\.gradle\.jvmargs="[^"\n]*-Xmx768m\b')
+        self.assertNotIn("org.gradle.jvmargs", pr)
         self.assertIn("docs_only: ${{ steps.scope.outputs.docs_only }}", test)
         self.assertIn("steps.scope.outputs.docs_only != 'true'", test)
         self.assertIn("python3 scripts/tests/ci-workflow-test.py", test)
