@@ -31,6 +31,16 @@ export const GENERATION_FAILED =
   'The assistant could not finish this answer — its AI service or a data lookup failed. The ' +
   'answer was not saved. Try again in a moment.';
 
+const generationCauses = new Map([
+  ['provider_rate_limit', 'The AI service rate limit or quota was reached.'],
+  ['provider_timeout', 'The AI service took too long to answer.'],
+  ['provider_unavailable', 'The AI service is temporarily unavailable.'],
+  ['provider_rejected', 'The AI service rejected the request.'],
+  ['output_limit', 'The AI reached its output limit before finishing the answer.'],
+  ['empty_answer', 'The AI returned no answer.'],
+  ['content_blocked', 'The AI service blocked the answer.'],
+]);
+
 export const INTERRUPTED =
   'The connection dropped before the answer finished. Wait a moment and check Conversations — ' +
   'the answer may have been saved — before sending again.';
@@ -113,7 +123,7 @@ export async function sendChatTurn(
   const decoder = new TextDecoder();
   let buffer = '';
   let accumulated = '';
-  let sawError = false;
+  let failure: string | null = null;
   let outcome: ChatOutcome | null = null;
 
   // SSE events separated by a blank line. Dispatch on the `event:` line — the `done` event
@@ -160,13 +170,17 @@ export async function sendChatTurn(
       return;
     }
     if (eventName === 'error') {
-      sawError = true;
+      const cause = generationCauses.get(data.trim());
+      failure = cause ? `${cause} The answer was not saved.` : GENERATION_FAILED;
       return;
     }
     if (eventName === 'done') {
       // Resolve immediately — do not wait for EOF. A complete error frame wins over a later done.
-      outcome = sawError
-        ? { kind: 'failed', message: GENERATION_FAILED }
+      if (!failure && !accumulated.trim()) {
+        failure = 'The AI returned no answer. The answer was not saved.';
+      }
+      outcome = failure
+        ? { kind: 'failed', message: failure }
         : { kind: 'completed', content: accumulated };
       return;
     }
@@ -191,8 +205,7 @@ export async function sendChatTurn(
         step = await reader.read();
       } catch {
         if (signal.aborted) return { kind: 'aborted' };
-        if (sawError) return { kind: 'failed', message: GENERATION_FAILED };
-        return { kind: 'failed', message: INTERRUPTED };
+        return { kind: 'failed', message: failure ?? INTERRUPTED };
       }
       if (step.done) break;
       // Normalize CRLF on the whole buffer, not the chunk — a \r\n split across chunks would
@@ -207,8 +220,7 @@ export async function sendChatTurn(
     }
     // EOF: a trailing undelimited fragment (including an undelimited "done") is dropped.
     if (signal.aborted) return { kind: 'aborted' };
-    if (sawError) return { kind: 'failed', message: GENERATION_FAILED };
-    return { kind: 'failed', message: INTERRUPTED };
+    return { kind: 'failed', message: failure ?? INTERRUPTED };
   } finally {
     try {
       await reader.cancel();

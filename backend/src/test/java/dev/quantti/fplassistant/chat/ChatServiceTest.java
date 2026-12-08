@@ -156,6 +156,19 @@ class ChatServiceTest {
                 .verifyComplete();
     }
 
+    @Test
+    void anOutputLimitFinishIsAnErrorEvenWithoutVisibleText() {
+        var metadata = org.springframework.ai.chat.metadata.ChatGenerationMetadata.builder()
+                .finishReason("MAX_TOKENS").build();
+        ChatService service = service(List.of(), Flux.just(new ChatResponse(
+                List.of(new Generation(new AssistantMessage(""), metadata)))));
+
+        StepVerifier.create(service.stream(List.of(new ChatTurn(ChatTurn.USER, "question")),
+                        USER, IGNORE_USAGE))
+                .expectErrorMessage("output_limit")
+                .verify();
+    }
+
     /**
      * The whole history is sent — bounding it is HistoryBudget's job — but it must still open on
      * a user turn: the Anthropic API rejects a history that starts with an assistant message,

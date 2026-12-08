@@ -58,9 +58,8 @@ spring:
           # Env-swappable because the trial compares depths and point releases without a
           # rebuild — docs/LLM-PRICING.md, "The trial, before any decision", step 2.
           model: ${GEMINI_MODEL:gemini-4-hydrogen}
-          max-output-tokens: ${FPL_MAX_TOKENS:1500}
-          # Applies to the visible answer; thinking tokens are budgeted separately by the
-          # level below and land on the bill as output tokens all the same.
+          max-output-tokens: ${FPL_MAX_TOKENS:5000}
+          # Gemini shares this per-call limit between thinking and visible output.
           # Thinking depth is not a fixed token budget; MEDIUM may increase turn cost.
           thinking-level: ${GEMINI_THINKING_LEVEL:MEDIUM}
     vectorstore:

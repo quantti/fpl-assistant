@@ -362,7 +362,7 @@ class ChatControllerTest {
                 .assertNext(event -> assertThat(event.data()).isEqualTo("\"partial\""))
                 .assertNext(event -> {
                     assertThat(event.event()).isEqualTo("error");
-                    assertThat(event.data()).isEqualTo(ChatController.GENERATION_FAILED);
+                    assertThat(event.data()).isEqualTo("generation_failed");
                 })
                 .assertNext(event -> assertThat(event.event()).isEqualTo("done"))
                 .verifyComplete();
@@ -562,8 +562,7 @@ class ChatControllerTest {
     }
 
     /**
-     * The error event names what the user can do, never why the provider or a data lookup
-     * failed: a curl user reading raw SSE must not see a provider's message.
+     * An unclassified failure sends only a generic code, not the upstream message.
      */
     @Test
     void aGenerationFailureTellsTheUserWhatToDoWithoutNamingTheCause() {
@@ -576,11 +575,36 @@ class ChatControllerTest {
                 .assertNext(event -> assertThat(event.data()).isEqualTo("\"partial\""))
                 .assertNext(event -> {
                     assertThat(event.event()).isEqualTo("error");
-                    assertThat(event.data()).isEqualTo(ChatController.GENERATION_FAILED);
+                    assertThat(event.data()).isEqualTo("generation_failed");
                     assertThat(event.data()).doesNotContain("sk-sentinel");
                 })
                 .assertNext(event -> assertThat(event.event()).isEqualTo("done"))
                 .verifyComplete();
+    }
+
+    @Test
+    void anEmptyAnswerIsAnErrorAndIsNotStored() {
+        when(chatService.stream(any(), any(), any(), any())).thenReturn(Flux.empty());
+
+        List<ServerSentEvent<String>> events = post(USER_A, "{\"message\":\"question\"}");
+        UUID id = UUID.fromString(events.getFirst().data().replace("\"", ""));
+        assertThat(events).extracting(ServerSentEvent::event)
+                .containsExactly("conversation", "error", "done");
+        assertThat(events.get(1).data()).isEqualTo("empty_answer");
+        assertThat(conversations.messages(id)).extracting(ConversationStore.StoredMessage::role)
+                .containsExactly(ChatTurn.USER);
+    }
+
+    @Test
+    void aWrappedProviderQuotaFailureEmitsOnlyASafeErrorCode() {
+        var quota = new com.google.genai.errors.ClientException(429, "RESOURCE_EXHAUSTED", "secret-detail");
+        when(chatService.stream(any(), any(), any(), any()))
+                .thenReturn(Flux.error(new RuntimeException("wrapper", quota)));
+
+        List<ServerSentEvent<String>> events = post(USER_A, "{\"message\":\"question\"}");
+        assertThat(events).extracting(ServerSentEvent::event)
+                .containsExactly("conversation", "error", "done");
+        assertThat(events.get(1).data()).isEqualTo("provider_rate_limit");
     }
 
     @Test

@@ -99,12 +99,26 @@ public class ChatService {
                     // Keep response chunks for text extraction; the inner advisor accounts for
                     // usage before ToolCallingAdvisor filters tool-call rounds from this stream.
                     .chatResponse()
+                    .doOnNext(ChatService::checkFinishReason)
                     // Anthropic thinking blocks and Gemini thought parts are provider-internal
                     // reasoning, not answer tokens. Their signatures/redacted blobs are neither.
                     .filter(response -> !ChatTraceCollector.isHiddenReasoning(response))
                     .map(ChatService::textOf)
                     .filter(text -> !text.isEmpty());
         });
+    }
+
+    private static void checkFinishReason(ChatResponse response) {
+        if (response.getResult() == null) {
+            return;
+        }
+        String reason = response.getResult().getMetadata().getFinishReason();
+        if ("MAX_TOKENS".equalsIgnoreCase(reason) || "length".equalsIgnoreCase(reason)) {
+            throw new ChatGenerationFailure("output_limit");
+        }
+        if ("SAFETY".equalsIgnoreCase(reason) || "content_filter".equalsIgnoreCase(reason)) {
+            throw new ChatGenerationFailure("content_blocked");
+        }
     }
 
     private static String textOf(ChatResponse response) {
