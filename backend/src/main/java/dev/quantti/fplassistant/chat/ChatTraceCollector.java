@@ -40,6 +40,7 @@ final class ChatTraceCollector {
     private String finalAnswer;
     private String partialAnswer;
     private ErrorEvent error;
+    private String errorCode;
 
     synchronized RoundHandle startRound(ChatClientRequest request) {
         Round round = new Round(rounds.size() + 1, eventSequence.incrementAndGet(),
@@ -115,6 +116,7 @@ final class ChatTraceCollector {
         status = "error";
         partialAnswer = redact(partial);
         error = errorOf(failure);
+        errorCode = ChatGenerationFailure.codeOf(failure);
     }
 
     synchronized JsonNode snapshot() {
@@ -134,7 +136,7 @@ final class ChatTraceCollector {
             root.put("partialAnswer", partialAnswer);
         }
         if (error != null) {
-            root.set("error", errorNode(error));
+            root.set("error", errorNode(error).put("code", errorCode));
         }
         return root;
     }

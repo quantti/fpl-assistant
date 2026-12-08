@@ -123,14 +123,14 @@ function erroringImmediately(): Response {
   return new Response(stream, { status: 200 });
 }
 
-/** A stream that delivers `done` once and then never enqueues or closes again. */
+/** A stream that delivers an answer and `done` but never closes. */
 function neverClosingAfterDone(): Response {
   let delivered = false;
   const stream = new ReadableStream<Uint8Array>({
     pull(controller) {
       if (!delivered) {
         delivered = true;
-        controller.enqueue(encode(doneFrame()));
+        controller.enqueue(encode(tokenFrame('answer') + doneFrame()));
       }
       // No further enqueue and no close — a second read() would hang forever.
     },
@@ -258,12 +258,15 @@ describe('the SSE reader loop', () => {
     expect(ev.tokens).toEqual([' hel', ' hello\n']);
   });
 
-  it('completes with empty content on done after zero tokens', async () => {
+  it('reports an empty answer even when an older server sends only done', async () => {
     apiFetchMock.mockResolvedValue(sse(doneFrame()));
 
     const outcome = await sendChatTurn(request(), new AbortController().signal, events());
 
-    expect(outcome).toEqual({ kind: 'completed', content: '' });
+    expect(outcome).toEqual({
+      kind: 'failed',
+      message: 'The AI returned no answer. The answer was not saved.',
+    });
   });
 
   it('delivers optional catalogue metadata before tokens without adding it to text', async () => {
@@ -306,17 +309,17 @@ describe('the SSE reader loop', () => {
   });
 
   it('reports truncated as metadata, not text', async () => {
-    apiFetchMock.mockResolvedValue(sse(truncatedFrame(3), doneFrame()));
+    apiFetchMock.mockResolvedValue(sse(truncatedFrame(3), tokenFrame('answer'), doneFrame()));
     const ev = events();
 
     const outcome = await sendChatTurn(request(), new AbortController().signal, ev);
 
     expect(ev.truncated).toEqual([3]);
-    expect(outcome).toEqual({ kind: 'completed', content: '' });
+    expect(outcome).toEqual({ kind: 'completed', content: 'answer' });
   });
 
   it('normalises a CRLF split across chunks so a trailing done still completes', async () => {
-    const frameText = 'event: done\r\ndata: \r\n\r\n';
+    const frameText = tokenFrame('answer') + 'event: done\r\ndata: \r\n\r\n';
     const bytes = encode(frameText);
     // Split inside the closing \r\n\r\n, leaving "...\n\r" in one chunk and "\n" in the next —
     // per-chunk normalisation would leave a stray \n\r\n that never forms a \n\n separator.
@@ -325,7 +328,7 @@ describe('the SSE reader loop', () => {
 
     const outcome = await sendChatTurn(request(), new AbortController().signal, events());
 
-    expect(outcome).toEqual({ kind: 'completed', content: '' });
+    expect(outcome).toEqual({ kind: 'completed', content: 'answer' });
   });
 
   it('reassembles frames split across chunks and inside multibyte characters', async () => {
@@ -367,6 +370,19 @@ describe('the SSE reader loop', () => {
     expect(ev.tokens).toEqual(['partial']);
   });
 
+  it.each([
+    ['provider_rate_limit', 'The AI service rate limit or quota was reached.'],
+    ['provider_timeout', 'The AI service took too long to answer.'],
+    ['output_limit', 'The AI reached its output limit before finishing the answer.'],
+  ])('shows the specific message for %s even if the stream drops', async (code, cause) => {
+    apiFetchMock.mockResolvedValue(erroringAfter(errorFrame(code)));
+    const outcome = await sendChatTurn(request(), new AbortController().signal, events());
+    expect(outcome).toEqual({
+      kind: 'failed',
+      message: `${cause} The answer was not saved.`,
+    });
+  });
+
   it('keeps GENERATION_FAILED when the read fails after the error frame', async () => {
     apiFetchMock.mockResolvedValue(erroringAfter(errorFrame('boom')));
 
@@ -404,7 +420,7 @@ describe('the SSE reader loop', () => {
 
     const outcome = await sendChatTurn(request(), new AbortController().signal, events());
 
-    expect(outcome).toEqual({ kind: 'completed', content: '' });
+    expect(outcome).toEqual({ kind: 'completed', content: 'answer' });
   });
 });
 

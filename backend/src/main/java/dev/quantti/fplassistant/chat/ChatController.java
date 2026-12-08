@@ -42,13 +42,6 @@ public class ChatController {
 
     static final int MAX_CONTENT_CHARS = 4000;
 
-    // Package-private for tests. The frontend ignores this payload and shows its own copy of
-    // the same sentence, so a curl user and a browser user read the same text; no exception
-    // message, provider detail or HTTP body ever reaches the client through this event.
-    static final String GENERATION_FAILED = "The assistant could not finish this answer — its "
-            + "AI service or a data lookup failed. The answer was not saved. Try again in a "
-            + "moment.";
-
     /**
      * How long one answer may take before the detached subscription gives up. Generous: a
      * tool-calling answer makes several model round trips. It exists to bound a provider that
@@ -156,7 +149,7 @@ public class ChatController {
                         .map(token -> ServerSentEvent.builder(json(token)).build())
                         .onErrorResume(e -> Flux.just(ServerSentEvent.<String>builder()
                                 .event("error")
-                                .data(GENERATION_FAILED)
+                                .data(ChatGenerationFailure.codeOf(e))
                                 .build()));
 
         return Flux.concat(
@@ -196,6 +189,8 @@ public class ChatController {
         Sinks.Many<String> sink = Sinks.many().replay().all();
         StringBuilder answer = new StringBuilder();
         source
+                // Gemini can block while subscribing, before the timeout can reach upstream.
+                .subscribeOn(Schedulers.boundedElastic())
                 // The provider delivers terminal signals on its own event-loop thread, and this
                 // subscription ends in two blocking JDBC round trips. Persisting there would
                 // stall every other connection multiplexed onto that loop, for as long as Hikari
@@ -205,13 +200,15 @@ public class ChatController {
                 // response, so a provider that stops sending without closing the connection
                 // would leave the answer unpersisted, the sink retained, and no way to cancel.
                 .timeout(ANSWER_TIMEOUT)
+                .concatWith(Flux.defer(() -> answer.toString().isBlank()
+                        ? Flux.error(new ChatGenerationFailure("empty_answer")) : Flux.empty()))
                 .subscribe(
                 token -> {
                     answer.append(token);
                     sink.tryEmitNext(token);
                 },
                 error -> {
-                    log.error("chat stream failed", error);
+                    log.error("chat stream failed ({})", ChatGenerationFailure.codeOf(error), error);
                     // Nothing was generated, so nothing was paid for: a charge left standing
                     // here would spend a week's allowance on answers nobody received — and
                     // during a provider outage, everybody's at once. A stream that failed after
