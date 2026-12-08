@@ -57,7 +57,7 @@ spring:
         chat:
           # Env-swappable because the trial compares depths and point releases without a
           # rebuild — docs/LLM-PRICING.md, "The trial, before any decision", step 2.
-          model: ${GEMINI_MODEL:gemini-3.8-flash}
+          model: ${GEMINI_MODEL:gemini-4-hydrogen}
           max-output-tokens: ${FPL_MAX_TOKENS:1500}
           # Applies to the visible answer; thinking tokens are budgeted separately by the
           # level below and land on the bill as output tokens all the same.
