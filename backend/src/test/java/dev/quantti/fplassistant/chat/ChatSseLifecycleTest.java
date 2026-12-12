@@ -239,7 +239,7 @@ class ChatSseLifecycleTest {
                     .header("Accept", MediaType.TEXT_EVENT_STREAM_VALUE)
                     .POST(HttpRequest.BodyPublishers.ofString("{\"message\":\"question\"}"))
                     .build();
-            // Reads the conversation event and the first token, then closes the body.
+            // Reads turn metadata and the first token, then closes the body.
             Future<List<String>> read = clientThread.submit(() -> {
                 HttpResponse<InputStream> response = http.send(request, HttpResponse.BodyHandlers.ofInputStream());
                 assertThat(response.statusCode()).isEqualTo(200);
@@ -247,7 +247,7 @@ class ChatSseLifecycleTest {
                 try (BufferedReader body = new BufferedReader(
                         new InputStreamReader(response.body(), StandardCharsets.UTF_8))) {
                     int data = 0;
-                    for (String line; data < 2 && (line = body.readLine()) != null; ) {
+                    for (String line; data < 3 && (line = body.readLine()) != null; ) {
                         lines.add(line);
                         if (line.equals("event:conversation")) {
                             sawConversation.countDown();
@@ -392,11 +392,11 @@ class ChatSseLifecycleTest {
         UUID conversation = UUID.fromString(events.getFirst().data().replace("\"", ""));
         if (scenario == Scenario.READ_CEILING_TRUNCATED) {
             assertThat(events).extracting(Event::name)
-                    .containsExactly("conversation", "truncated", "message", "done");
+                    .containsExactly("conversation", "answer-id", "truncated", "message", "done");
             // On the wire the token is one JSON-string line: the leading space survives the
             // decoder, and the newline cannot split the event.
             assertThat(result.body().split("\n")).contains("data:\" an\\nswer\"");
-            assertThat(events.get(2).data()).isEqualTo("\" an\\nswer\"");
+            assertThat(events.get(3).data()).isEqualTo("\" an\\nswer\"");
             assertThat(conversation).isEqualTo(existing);
             assertThat(jdbc.queryForObject("SELECT count(*) FROM " + messageTable
                     + " WHERE conversation_id = ? AND role = 'assistant' AND content = ?",
@@ -404,8 +404,8 @@ class ChatSseLifecycleTest {
         }
         else {
             assertThat(events).extracting(Event::name)
-                    .containsExactly("conversation", "message", "error", "done");
-            assertThat(events.get(1).data()).isEqualTo("\"partial\"");
+                    .containsExactly("conversation", "answer-id", "message", "error", "done");
+            assertThat(events.get(2).data()).isEqualTo("\"partial\"");
             assertThat(result.body().split("\n")).contains("data:generation_failed");
             assertThat(conversations.messages(conversation))
                     .extracting(ConversationStore.StoredMessage::role)

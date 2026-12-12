@@ -391,6 +391,59 @@ describe('the SSE reader loop', () => {
     expect(outcome).toEqual({ kind: 'failed', message: GENERATION_FAILED });
   });
 
+  it('recovers the exact saved answer after the stream drops without sending again', async () => {
+    apiFetchMock
+      .mockResolvedValueOnce(
+        erroringAfter(conversationFrame('conv-1'), frame('answer-id', '42'), tokenFrame('partial')),
+      )
+      .mockResolvedValueOnce(
+        Response.json({ messages: [{ role: 'assistant', content: 'saved answer' }] }),
+      );
+    const ev = events();
+
+    const outcome = await sendChatTurn(request(), new AbortController().signal, ev);
+
+    expect(outcome).toEqual({ kind: 'completed', content: 'saved answer' });
+    expect(apiFetchMock.mock.calls.map(([url]) => url)).toEqual([
+      '/api/chat',
+      '/api/conversations/conv-1/answers/42',
+    ]);
+  });
+
+  it('waits for the saved answer if the server is still generating after disconnect', async () => {
+    vi.useFakeTimers();
+    try {
+      apiFetchMock
+        .mockResolvedValueOnce(sse(conversationFrame('conv-1'), frame('answer-id', '42')))
+        .mockResolvedValueOnce(new Response(null, { status: 404 }))
+        .mockResolvedValueOnce(
+          Response.json({ messages: [{ role: 'assistant', content: 'saved later' }] }),
+        );
+      const turn = sendChatTurn(request(), new AbortController().signal, events());
+      await vi.advanceTimersByTimeAsync(0);
+      expect(apiFetchMock).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(3000);
+      await expect(turn).resolves.toEqual({ kind: 'completed', content: 'saved later' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not try to recover a turn that reported an explicit error', async () => {
+    apiFetchMock.mockResolvedValueOnce(
+      erroringAfter(
+        conversationFrame('conv-1'),
+        frame('answer-id', '42'),
+        errorFrame('output_limit'),
+      ),
+    );
+
+    const outcome = await sendChatTurn(request(), new AbortController().signal, events());
+
+    expect(outcome.kind).toBe('failed');
+    expect(apiFetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it('returns INTERRUPTED on EOF without done', async () => {
     apiFetchMock.mockResolvedValue(sse(tokenFrame('hi')));
 

@@ -60,11 +60,25 @@ public class ConversationController {
 
     @GetMapping("/{id}/messages")
     public HistoryResponse messages(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
-        UUID userId = TokenSubject.userId(jwt);
-        conversations.findOwned(id, userId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "no such conversation"));
+        requireOwner(id, jwt);
+        return history(conversations.messages(id));
+    }
 
-        List<ConversationStore.StoredMessage> stored = conversations.messages(id);
+    @GetMapping("/{id}/answers/{answerId}")
+    public HistoryResponse answer(@PathVariable UUID id, @PathVariable long answerId,
+                                  @AuthenticationPrincipal Jwt jwt) {
+        requireOwner(id, jwt);
+        var answer = conversations.answer(id, answerId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "no such answer"));
+        return history(List.of(answer));
+    }
+
+    private void requireOwner(UUID id, Jwt jwt) {
+        conversations.findOwned(id, TokenSubject.userId(jwt))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "no such conversation"));
+    }
+
+    private HistoryResponse history(List<ConversationStore.StoredMessage> stored) {
         Map<UUID, PlayerCatalogueMetadata> metadata = new LinkedHashMap<>();
         stored.stream().map(ConversationStore.StoredMessage::catalogueId)
                 .filter(Objects::nonNull).distinct()

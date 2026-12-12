@@ -52,8 +52,8 @@ export const GONE =
 /** Retry-After in human terms. Empty when the header is missing — a suspended account has no when. */
 function waitFor(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds <= 0) return '';
-  const hours = seconds / 3600;
   if (seconds < 90) return `Try again in ${plural(Math.ceil(seconds), 'second')}.`;
+  const hours = seconds / 3600;
   if (hours < 1) return `Try again in ${plural(Math.ceil(seconds / 60), 'minute')}.`;
   if (hours < 48) return `Try again in ${plural(Math.round(hours), 'hour')}.`;
   return `Try again in ${plural(Math.round(hours / 24), 'day')}.`;
@@ -61,6 +61,52 @@ function waitFor(seconds: number): string {
 
 function plural(count: number, unit: string): string {
   return `${count} ${unit}${count === 1 ? '' : 's'}`;
+}
+
+async function fetchSavedAnswer(
+  path: string,
+  signal: AbortSignal,
+  events: ChatEvents,
+): Promise<ChatOutcome | null> {
+  const response = await apiFetch(path, { signal, cache: 'no-store' });
+  if (response.status === 401) return { kind: 'unauthorized' };
+  if (response.status === 404 || response.status >= 500) return null;
+  if (!response.ok) return { kind: 'failed', message: INTERRUPTED };
+  const { messages, catalogues } = (await response.json()) as {
+    messages: { role: string; content: string; catalogueId?: string }[];
+    catalogues?: Record<string, PlayerCatalogue>;
+  };
+  const answer = messages[0];
+  if (answer?.role !== 'assistant' || !answer.content.trim()) {
+    return { kind: 'failed', message: INTERRUPTED };
+  }
+  if (signal.aborted) return null;
+  const catalogue = answer.catalogueId ? catalogues?.[answer.catalogueId] : undefined;
+  if (catalogue) events.onCatalogue(catalogue);
+  return { kind: 'completed', content: answer.content };
+}
+
+async function recoverAnswer(
+  conversationId: string,
+  answerId: string,
+  signal: AbortSignal,
+  events: ChatEvents,
+): Promise<ChatOutcome> {
+  // shortcut: bounded polling after a disconnect; use durable turn status when it is available.
+  const recovery = AbortSignal.any([signal, AbortSignal.timeout(90_000)]);
+  const path = `/api/conversations/${encodeURIComponent(conversationId)}/answers/${answerId}`;
+  while (!recovery.aborted) {
+    try {
+      const saved = await fetchSavedAnswer(path, recovery, events);
+      if (saved && !recovery.aborted) return saved;
+    } catch {
+      // A reconnect may fail until the browser has a connection again.
+    }
+    if (!recovery.aborted) {
+      await new Promise((resolve) => setTimeout(resolve, 3000));
+    }
+  }
+  return signal.aborted ? { kind: 'aborted' } : { kind: 'failed', message: INTERRUPTED };
 }
 
 /**
@@ -119,12 +165,31 @@ export async function sendChatTurn(
     return { kind: 'failed', message: INTERRUPTED };
   }
 
-  const reader = response.body.getReader();
+  return readChatStream(response.body, request.conversationId, signal, events);
+}
+
+async function readChatStream(
+  body: ReadableStream<Uint8Array>,
+  conversationId: string | null,
+  signal: AbortSignal,
+  events: ChatEvents,
+): Promise<ChatOutcome> {
+  const reader = body.getReader();
   const decoder = new TextDecoder();
   let buffer = '';
   let accumulated = '';
   let failure: string | null = null;
   let outcome: ChatOutcome | null = null;
+  let streamConversationId = conversationId;
+  let answerId: string | undefined;
+
+  const interrupted = (): ChatOutcome | Promise<ChatOutcome> => {
+    if (signal.aborted) return { kind: 'aborted' };
+    if (failure) return { kind: 'failed', message: failure };
+    return streamConversationId && answerId
+      ? recoverAnswer(streamConversationId, answerId, signal, events)
+      : { kind: 'failed', message: INTERRUPTED };
+  };
 
   // SSE events separated by a blank line. Dispatch on the `event:` line — the `done` event
   // carries empty data, so a data-presence check would swallow it. Token events' data is a
@@ -144,10 +209,17 @@ export async function sendChatTurn(
 
     if (eventName === 'conversation') {
       try {
-        events.onConversation(JSON.parse(data));
+        const id: unknown = JSON.parse(data);
+        if (typeof id !== 'string') return;
+        streamConversationId = id;
+        events.onConversation(id);
       } catch {
         // Unparseable id — the turn still streams; the next one opens a new conversation.
       }
+      return;
+    }
+    if (eventName === 'answer-id') {
+      if (/^[1-9]\d{0,18}$/.test(data)) answerId = data;
       return;
     }
     if (eventName === 'truncated') {
@@ -204,8 +276,7 @@ export async function sendChatTurn(
       try {
         step = await reader.read();
       } catch {
-        if (signal.aborted) return { kind: 'aborted' };
-        return { kind: 'failed', message: failure ?? INTERRUPTED };
+        return interrupted();
       }
       if (step.done) break;
       // Normalize CRLF on the whole buffer, not the chunk — a \r\n split across chunks would
@@ -219,8 +290,7 @@ export async function sendChatTurn(
       }
     }
     // EOF: a trailing undelimited fragment (including an undelimited "done") is dropped.
-    if (signal.aborted) return { kind: 'aborted' };
-    return { kind: 'failed', message: failure ?? INTERRUPTED };
+    return interrupted();
   } finally {
     try {
       await reader.cancel();

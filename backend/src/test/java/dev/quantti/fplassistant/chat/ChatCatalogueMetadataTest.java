@@ -98,6 +98,7 @@ class ChatCatalogueMetadataTest {
         UUID conversation = conversations.list(USER).getFirst().id();
         StepVerifier.create(response)
                 .assertNext(event -> assertThat(event.event()).isEqualTo("conversation"))
+                .assertNext(event -> assertThat(event.event()).isEqualTo("answer-id"))
                 .assertNext(event -> {
                     assertThat(event.event()).isEqualTo("catalogue");
                     JsonNode json = json(event.data());
@@ -152,7 +153,7 @@ class ChatCatalogueMetadataTest {
         UUID conversation = UUID.fromString(events.getFirst().data().replace("\"", ""));
 
         assertThat(events).extracting(ServerSentEvent::event)
-                .containsExactly("conversation", null, "done");
+                .containsExactly("conversation", "answer-id", null, "done");
         assertThat(conversations.messages(conversation).getLast().catalogueId()).isNull();
     }
 
