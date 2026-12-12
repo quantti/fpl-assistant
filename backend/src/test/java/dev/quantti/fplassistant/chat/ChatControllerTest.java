@@ -274,7 +274,7 @@ class ChatControllerTest {
 
         Jwt token = Jwt.withTokenValue("test").header("alg", "none").subject(USER_A).build();
         StepVerifier.create(controller.chat(new ChatRequest(null, "question"), token))
-                .expectNextCount(3)
+                .expectNextCount(4)
                 .verifyComplete();
 
         assertThat(jdbc.queryForObject("SELECT count(*) FROM " + usageTable + " WHERE user_id = ?",
@@ -289,7 +289,7 @@ class ChatControllerTest {
     @Test
     void aWriteThatFailsAfterTheClaimGivesTheMessageBack() {
         org.mockito.Mockito.doThrow(new org.springframework.dao.QueryTimeoutException("no connection"))
-                .when(conversationsSpy).append(any(), any(), any());
+                .when(conversationsSpy).appendQuestion(any(), any());
 
         Jwt token = Jwt.withTokenValue("test").header("alg", "none").subject(USER_A).build();
         org.assertj.core.api.Assertions.assertThatThrownBy(() ->
@@ -359,6 +359,7 @@ class ChatControllerTest {
         Jwt token = Jwt.withTokenValue("test").header("alg", "none").subject(USER_A).build();
         StepVerifier.create(controller.chat(new ChatRequest(null, "expensive question"), token))
                 .assertNext(event -> assertThat(event.event()).isEqualTo("conversation"))
+                .assertNext(event -> assertThat(event.event()).isEqualTo("answer-id"))
                 .assertNext(event -> assertThat(event.data()).isEqualTo("\"partial\""))
                 .assertNext(event -> {
                     assertThat(event.event()).isEqualTo("error");
@@ -399,9 +400,6 @@ class ChatControllerTest {
         Map<String, Thread> threads = new ConcurrentHashMap<>();
         CountDownLatch written = new CountDownLatch(2);
         doAnswer(invocation -> {
-            if (!ChatTurn.ASSISTANT.equals(invocation.getArgument(1))) {
-                return invocation.callRealMethod();
-            }
             threads.put("append", Thread.currentThread());
             try {
                 return invocation.callRealMethod();
@@ -409,7 +407,7 @@ class ChatControllerTest {
             finally {
                 written.countDown();
             }
-        }).when(conversationsSpy).append(any(), any(), any(), any());
+        }).when(conversationsSpy).appendAnswer(any(), anyLong(), any(), any());
         doAnswer(invocation -> {
             threads.put("recordTokens", Thread.currentThread());
             try {
@@ -486,6 +484,15 @@ class ChatControllerTest {
         // The conversation id comes first: the client needs it to send the next turn.
         assertThat(events.getFirst().event()).isEqualTo("conversation");
         UUID conversationId = UUID.fromString(events.getFirst().data().replace("\"", ""));
+
+        assertThat(events.get(1).event()).isEqualTo("answer-id");
+        String answerPath = "/api/conversations/" + conversationId + "/answers/" + events.get(1).data();
+        client.get().uri(answerPath).header("Authorization", "Bearer " + TestJwks.validTokenFor(USER_A))
+                .exchange().expectStatus().isOk()
+                .expectBody().jsonPath("$.messages.length()").isEqualTo(1)
+                .jsonPath("$.messages[0].content").isEqualTo("Hello world");
+        client.get().uri(answerPath).header("Authorization", "Bearer " + TestJwks.validTokenFor(USER_B))
+                .exchange().expectStatus().isNotFound();
 
         assertThat(events).extracting(ServerSentEvent::data)
                 .containsSubsequence("\"Hello\"", "\" world\"");
@@ -572,6 +579,7 @@ class ChatControllerTest {
         Jwt token = Jwt.withTokenValue("test").header("alg", "none").subject(USER_A).build();
         StepVerifier.create(controller.chat(new ChatRequest(null, "question"), token))
                 .assertNext(event -> assertThat(event.event()).isEqualTo("conversation"))
+                .assertNext(event -> assertThat(event.event()).isEqualTo("answer-id"))
                 .assertNext(event -> assertThat(event.data()).isEqualTo("\"partial\""))
                 .assertNext(event -> {
                     assertThat(event.event()).isEqualTo("error");
@@ -589,8 +597,8 @@ class ChatControllerTest {
         List<ServerSentEvent<String>> events = post(USER_A, "{\"message\":\"question\"}");
         UUID id = UUID.fromString(events.getFirst().data().replace("\"", ""));
         assertThat(events).extracting(ServerSentEvent::event)
-                .containsExactly("conversation", "error", "done");
-        assertThat(events.get(1).data()).isEqualTo("empty_answer");
+                .containsExactly("conversation", "answer-id", "error", "done");
+        assertThat(events.get(2).data()).isEqualTo("empty_answer");
         assertThat(conversations.messages(id)).extracting(ConversationStore.StoredMessage::role)
                 .containsExactly(ChatTurn.USER);
     }
@@ -603,8 +611,8 @@ class ChatControllerTest {
 
         List<ServerSentEvent<String>> events = post(USER_A, "{\"message\":\"question\"}");
         assertThat(events).extracting(ServerSentEvent::event)
-                .containsExactly("conversation", "error", "done");
-        assertThat(events.get(1).data()).isEqualTo("provider_rate_limit");
+                .containsExactly("conversation", "answer-id", "error", "done");
+        assertThat(events.get(2).data()).isEqualTo("provider_rate_limit");
     }
 
     @Test
@@ -649,6 +657,7 @@ class ChatControllerTest {
         // Read the conversation event and the first token, then leave.
         StepVerifier.create(response)
                 .assertNext(event -> assertThat(event.event()).isEqualTo("conversation"))
+                .assertNext(event -> assertThat(event.event()).isEqualTo("answer-id"))
                 .then(() -> model.tryEmitNext("half an "))
                 .assertNext(event -> assertThat(event.data()).isEqualTo("\"half an \""))
                 .thenCancel()

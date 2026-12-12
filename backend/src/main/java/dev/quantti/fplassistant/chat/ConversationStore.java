@@ -82,6 +82,28 @@ public class ConversationStore {
                 conversationId, role, content, catalogueId);
     }
 
+    /** Reserve the answer's ID without writing an unfinished assistant message to history. */
+    long appendQuestion(UUID conversationId, String content) {
+        return jdbc.queryForObject("INSERT INTO " + messageTable
+                        + " (conversation_id, role, content) VALUES (?, 'user', ?)"
+                        + " RETURNING nextval(pg_get_serial_sequence(?, 'id'))",
+                Long.class, conversationId, content, messageTable);
+    }
+
+    void appendAnswer(UUID conversationId, long answerId, String content, UUID catalogueId) {
+        jdbc.update("INSERT INTO " + messageTable
+                        + " (id, conversation_id, role, content, catalogue_id) VALUES (?, ?, 'assistant', ?, ?)",
+                answerId, conversationId, content, catalogueId);
+    }
+
+    Optional<StoredMessage> answer(UUID conversationId, long answerId) {
+        return jdbc.query("SELECT role, content, created_at, catalogue_id FROM " + messageTable
+                        + " WHERE id = ? AND conversation_id = ? AND role = 'assistant'",
+                (rs, row) -> new StoredMessage(rs.getString("role"), rs.getString("content"),
+                        rs.getTimestamp("created_at").toInstant(), rs.getObject("catalogue_id", UUID.class)),
+                answerId, conversationId).stream().findFirst();
+    }
+
     /**
      * The conversation's turns, oldest first — the order the model needs.
      *

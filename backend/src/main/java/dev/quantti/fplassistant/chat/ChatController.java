@@ -102,6 +102,7 @@ public class ChatController {
         AtomicReference<TokenUsage> reported = new AtomicReference<>();
 
         UUID conversationId;
+        long answerId;
         List<ChatTurn> history;
         int dropped;
         try {
@@ -110,7 +111,7 @@ public class ChatController {
             // the insert, because the quota is claimed before any conversation exists — a
             // refused turn must not leave one behind.
             usage.attachConversation(usageEventId, conversationId);
-            conversations.append(conversationId, ChatTurn.USER, message);
+            answerId = conversations.appendQuestion(conversationId, message);
             // Bumped here rather than when the answer lands: the list orders by last use, and a
             // turn whose answer failed is still the conversation the user just wrote to — the
             // hardest one to find if it stays where it was.
@@ -144,7 +145,7 @@ public class ChatController {
         Flux<ServerSentEvent<String>> tokens =
                 answerOutlivingTheClient(
                         chatService.stream(history, userId, reported::set, trace),
-                        conversationId, usageEventId, reported,
+                        conversationId, answerId, usageEventId, reported,
                         catalogue.map(PlayerCatalogueStore.Catalogue::id).orElse(null), trace)
                         .map(token -> ServerSentEvent.builder(json(token)).build())
                         .onErrorResume(e -> Flux.just(ServerSentEvent.<String>builder()
@@ -157,6 +158,8 @@ public class ChatController {
                         .event("conversation")
                         .data(json(conversationId.toString()))
                         .build()),
+                Flux.just(ServerSentEvent.<String>builder()
+                        .event("answer-id").data(Long.toString(answerId)).build()),
                 dropped == 0 ? Flux.empty() : Flux.just(ServerSentEvent.<String>builder()
                         .event("truncated")
                         .data(String.valueOf(dropped))
@@ -183,7 +186,7 @@ public class ChatController {
      * to ignore would be a worse lie than one turn short.
      */
     private Flux<String> answerOutlivingTheClient(Flux<String> source, UUID conversationId,
-                                                  long usageEventId,
+                                                  long answerId, long usageEventId,
                                                   AtomicReference<TokenUsage> reported,
                                                   UUID catalogueId, ChatTraceSession trace) {
         Sinks.Many<String> sink = Sinks.many().replay().all();
@@ -225,7 +228,7 @@ public class ChatController {
                     sink.tryEmitError(error);
                 },
                 () -> {
-                    persist(conversationId, answer.toString(), catalogueId);
+                    persist(conversationId, answerId, answer.toString(), catalogueId);
                     recordTokens(usageEventId, reported.get());
                     trace.complete(answer.toString());
                     sink.tryEmitComplete();
@@ -233,12 +236,12 @@ public class ChatController {
         return sink.asFlux();
     }
 
-    private void persist(UUID conversationId, String answer, UUID catalogueId) {
+    private void persist(UUID conversationId, long answerId, String answer, UUID catalogueId) {
         if (answer.isBlank()) {
             return;
         }
         try {
-            conversations.append(conversationId, ChatTurn.ASSISTANT, answer, catalogueId);
+            conversations.appendAnswer(conversationId, answerId, answer, catalogueId);
         } catch (RuntimeException e) {
             // The client has the answer either way; losing it from history is worth a log, not a
             // broken stream.

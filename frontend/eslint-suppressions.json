@@ -496,20 +496,14 @@
     }
   },
   "src/hooks/chatTransport.ts": {
-    "@typescript-eslint/no-unsafe-argument": {
-      "count": 1
-    },
     "sonarjs/cognitive-complexity": {
-      "count": 2
-    },
-    "unicorn/no-declarations-before-early-exit": {
       "count": 1
     },
     "unicorn/prefer-string-replace-all": {
       "count": 1
     },
     "unicorn/prefer-ternary": {
-      "count": 4
+      "count": 3
     }
   },
   "src/hooks/useChat.test.ts": {
