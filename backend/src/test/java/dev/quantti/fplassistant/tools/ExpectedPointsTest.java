@@ -10,14 +10,16 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
-/** Expected full-fixture FPL scoring, independent of observed minutes and realised points. */
+/** Expected FPL scoring at the observed role, independent of realised points. */
 class ExpectedPointsTest {
 
-    private static Map<String, Object> row(int elementType, double xg90, double xa90) {
+    private static Map<String, Object> row(int elementType, double xg, double xa) {
         Map<String, Object> row = new HashMap<>();
         row.put("element_type", elementType);
-        row.put("xg90", BigDecimal.valueOf(xg90));
-        row.put("xa90", BigDecimal.valueOf(xa90));
+        row.put("xg_per_fixture", BigDecimal.valueOf(xg));
+        row.put("xa_per_fixture", BigDecimal.valueOf(xa));
+        row.put("appearance_rate", 1.0);
+        row.put("sixty_rate", 1.0);
         return row;
     }
 
@@ -31,30 +33,34 @@ class ExpectedPointsTest {
     }
 
     @Test
-    void fullFixtureProjectionDoesNotReadMinuteOrRealisedPointFields() {
-        Map<String, Object> lowMinutes = row(3, 0.5, 0.2);
-        lowMinutes.put("mins", 1);
-        lowMinutes.put("matches60", 0);
-        lowMinutes.put("points_per_fixture", 99.0);
-        lowMinutes.put("expected_minutes", 1.0);
-        Map<String, Object> highMinutes = row(3, 0.5, 0.2);
-        highMinutes.put("mins", 9_000);
-        highMinutes.put("matches60", 100);
-        highMinutes.put("points_per_fixture", 0.0);
-        highMinutes.put("expected_minutes", 90.0);
+    void occasionalSixtyMinuteOutingsOnlyEarnTheirShareOfCleanSheetPoints() {
+        Map<String, Object> defender = row(2, 0, 0);
+        defender.put("appearance_rate", 0.75);
+        defender.put("sixty_rate", 0.25);
+        var score = projection(defender, OptionalDouble.of(1.0));
+        assertThat(score.appearance()).isEqualTo(1.0);
+        assertThat(score.cleanSheet()).isCloseTo(Math.exp(-1.0), within(1e-9));
+    }
 
-        assertThat(projection(lowMinutes, OptionalDouble.empty()).points())
-                .isEqualTo(projection(highMinutes, OptionalDouble.empty()).points());
-        assertThat(projection(lowMinutes, OptionalDouble.empty()).appearance())
-                .isEqualTo(ExpectedPoints.APPEARANCE_POINTS);
+    @Test
+    void aCameoDoesNotEarnFullAppearancePointsOrExtrapolateAttackToNinety() {
+        Map<String, Object> cameo = row(3, 0.2, 0.0);
+        cameo.put("xg90", 9.0);
+        cameo.put("appearance_rate", 0.5);
+        cameo.put("sixty_rate", 0.0);
+
+        ExpectedPoints.PerFixture score = projection(cameo, OptionalDouble.of(1.0));
+        assertThat(score.appearance()).isEqualTo(0.5);
+        assertThat(score.attack()).isEqualTo(1.0);
+        assertThat(score.cleanSheet()).isZero();
     }
 
     @Test
     void unavailableAttackRatesAbstainRatherThanBecomingZero() {
         Map<String, Object> missingXg = row(4, 0.5, 0.2);
-        missingXg.remove("xg90");
+        missingXg.remove("xg_per_fixture");
         Map<String, Object> missingXa = row(4, 0.5, 0.2);
-        missingXa.put("xa90", null);
+        missingXa.put("xa_per_fixture", null);
 
         assertThat(ExpectedPoints.expectedPerFixture(missingXg, OptionalDouble.empty())).isEmpty();
         assertThat(ExpectedPoints.expectedPerFixture(missingXa, OptionalDouble.empty())).isEmpty();
@@ -69,7 +75,7 @@ class ExpectedPointsTest {
 
         assertThat(known.cleanSheet()).isCloseTo(4 * Math.exp(-1.25), within(1e-9));
         assertThat(unknown.cleanSheet()).isNull();
-        assertThat(unknown.points()).isEqualTo(ExpectedPoints.APPEARANCE_POINTS);
+        assertThat(unknown.points()).isEqualTo(2.0);
     }
 
     @Test
@@ -82,7 +88,7 @@ class ExpectedPointsTest {
         assertThat(ExpectedPoints.goalPoints(5)).isZero();
         assertThat(ExpectedPoints.cleanSheetPoints(0)).isZero();
         assertThat(projection(row(5, 1.0, 1.0), OptionalDouble.of(0.5)).points())
-                .isEqualTo(ExpectedPoints.APPEARANCE_POINTS + ExpectedPoints.ASSIST_POINTS);
+                .isEqualTo(2.0 + ExpectedPoints.ASSIST_POINTS);
     }
 
     @Test

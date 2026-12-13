@@ -71,10 +71,51 @@ public final class SeasonBlend {
                 out.put(key, value);
             }
         }
+        addProjectionEvidence(out, current, previous, tableWeight);
         out.put("blend_weight", tableWeight);
         out.put("blend_matches", fixtures);
         out.put("blend_has_previous", previous != null);
         return new Blended(out, tableWeight, fixtures, previous != null);
+    }
+
+    private static void addProjectionEvidence(Map<String, Object> out, Map<String, Object> current,
+                                              Map<String, Object> previous, double tableWeight) {
+        if (current == null || !current.containsKey("appearance_rate")) {
+            return;
+        }
+        out.put("appearance_rate", current.get("appearance_rate"));
+        out.put("sixty_rate", current.get("sixty_rate"));
+        double minutes = ExpectedPoints.numeric(current.get("expected_minutes"));
+        out.put("expected_minutes", minutes);
+        // Defensive actions are accumulated in the current role, not the old season's role.
+        out.remove("defcon_avg");
+        if (current.get("defcon_avg") instanceof Number mean) {
+            out.put("defcon_avg", mean);
+        }
+        out.put("defcon_matches", ExpectedPoints.numeric(current.get("defcon_matches")));
+        boolean useCurrent = hasAttackSample(current);
+        boolean usePrevious = hasAttackSample(previous);
+        if (!useCurrent && !usePrevious) {
+            return;
+        }
+        double weight = !useCurrent ? 0 : !usePrevious ? 1 : tableWeight;
+        // Previous-season output is not evidence that the player still gets the same minutes.
+        double previousRole = usePrevious ? Math.min(1,
+                minutes / ExpectedPoints.numeric(previous.get("expected_minutes"))) : 0;
+        for (String key : List.of("xg_per_fixture", "xa_per_fixture")) {
+            double now = useCurrent ? ExpectedPoints.numeric(current.get(key)) : 0;
+            double then = usePrevious ? ExpectedPoints.numeric(previous.get(key)) : 0;
+            out.put(key, weight * now + (1 - weight) * then * previousRole);
+        }
+        out.put("attack_current_weight", weight);
+    }
+
+    private static boolean hasAttackSample(Map<String, Object> season) {
+        return season != null
+                && ExpectedPoints.numeric(season.get("mins")) >= ExpectedPoints.MIN_ATTACK_SAMPLE_MINUTES
+                && ExpectedPoints.numeric(season.get("expected_minutes")) > 0
+                && season.get("xg_per_fixture") instanceof Number
+                && season.get("xa_per_fixture") instanceof Number;
     }
 
     /**

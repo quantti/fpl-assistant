@@ -10,7 +10,7 @@ import dev.quantti.fplassistant.tools.ExpectedPoints;
 /**
  * Turns the shared per-fixture expectation into what a player is worth over the fixtures his club
  * actually plays in the editable gameweek window. Availability and complete evidence decide
- * whether a player can start; the recent-minutes gate does not alter this full-fixture projection.
+ * whether a player can start; the shared projection accounts for observed playing time.
  *
  * <p>The window itself is {@link HorizonFixtures}' — the same derivation the pick tools rank on,
  * over the same captured schedule that supplied the current-role evidence. This class used to
@@ -74,9 +74,8 @@ public final class HorizonScorer {
             return UNSCOREABLE;
         }
         if (!window.known()) {
-            return ExpectedPoints.expectedPerFixture(candidate.metrics(),
-                    OptionalDouble.empty()).isEmpty() ? UNSCOREABLE
-                    : new Projection(0, false, false, 0, 0, window.unknownReason());
+            return ExpectedPoints.hasProjection(candidate.metrics())
+                    ? new Projection(0, false, false, 0, 0, window.unknownReason()) : UNSCOREABLE;
         }
         double total = 0;
         int neutralFdrLegs = 0;

@@ -328,8 +328,8 @@ public final class Feasibility {
             return noHorizonAtAll(horizon);
         }
         return Optional.of("The available pool cannot form a legal starting XI: after the stated"
-                + " exclusions too few players have complete current evidence, a recent"
-                + " 60-minute outing, and a club fixture in " + SquadFormatter.gameweekRange(horizon)
+                + " exclusions too few players have complete current evidence, a usable points"
+                + " projection, a recent 60-minute outing, and a club fixture in " + SquadFormatter.gameweekRange(horizon)
                 + ". This is an evidence, fixture-schedule and formation constraint; changing"
                 + " the budget alone does not make an ineligible starter eligible.");
     }
@@ -342,7 +342,8 @@ public final class Feasibility {
         }
         return Optional.of("The " + (formation == null ? "starting XI" : formation.label())
                 + " needs " + required + " " + position + (required == 1 ? "" : "s")
-                + " with complete current evidence and a recent 60-minute outing at a club playing at least once in "
+                + " with complete current evidence, a usable points projection and a recent"
+                + " 60-minute outing at a club playing at least once in "
                 + SquadFormatter.gameweekRange(horizon) + ", but only " + available
                 + " qualify after the stated exclusions. Pins may still sit on the bench; this is"
                 + " an evidence and fixture-schedule restriction, and neither a pin nor a higher"

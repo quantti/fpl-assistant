@@ -40,8 +40,10 @@ class HorizonScorerTest {
     private static SquadCandidate attacker(double xg90) {
         Map<String, Object> metrics = new HashMap<>();
         metrics.put("element_type", 4);
-        metrics.put("xg90", BigDecimal.valueOf(xg90));
-        metrics.put("xa90", BigDecimal.ZERO);
+        metrics.put("xg_per_fixture", BigDecimal.valueOf(xg90));
+        metrics.put("xa_per_fixture", BigDecimal.ZERO);
+        metrics.put("appearance_rate", 1.0);
+        metrics.put("sixty_rate", 1.0);
         metrics.put("defcon_avg", BigDecimal.ZERO);
         metrics.put("defcon_matches", 2);
         return new SquadCandidate(1, "Test", "Test Player", "Ashfield Rovers", "ASH", 4, 60,
@@ -151,7 +153,7 @@ class HorizonScorerTest {
     @Test
     void missingAttackEvidenceIsUnscoredRatherThanSubstitutedFromMinutes() {
         SquadCandidate player = attacker(0.5);
-        player.metrics().remove("xg90");
+        player.metrics().remove("xg_per_fixture");
 
         HorizonScorer.Projection projection = HorizonScorer.projection(player, window(1),
                 ClubRates.NONE);
@@ -173,8 +175,10 @@ class HorizonScorerTest {
     private static SquadCandidate defender() {
         Map<String, Object> metrics = new HashMap<>();
         metrics.put("element_type", 2);
-        metrics.put("xg90", BigDecimal.ZERO);
-        metrics.put("xa90", BigDecimal.ZERO);
+        metrics.put("xg_per_fixture", BigDecimal.ZERO);
+        metrics.put("xa_per_fixture", BigDecimal.ZERO);
+        metrics.put("appearance_rate", 1.0);
+        metrics.put("sixty_rate", 1.0);
         metrics.put("defcon_avg", BigDecimal.ZERO);
         metrics.put("defcon_matches", 2);
         return new SquadCandidate(4, "Stopper", "Stopper Player", "Ashfield Rovers", "ASH", 2,

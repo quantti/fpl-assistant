@@ -194,6 +194,8 @@ public class RankingMetrics {
         int observed;
         int invalidMinutes;
         int usableRows;
+        int appearances;
+        int sixtyPlus;
         int totalMinutes;
         double xg;
         int xgCount;
@@ -207,6 +209,8 @@ public class RankingMetrics {
             observed += other.observed;
             invalidMinutes += other.invalidMinutes;
             usableRows += other.usableRows;
+            appearances += other.appearances;
+            sixtyPlus += other.sixtyPlus;
             totalMinutes += other.totalMinutes;
             xg += other.xg;
             xgCount += other.xgCount;
@@ -674,6 +678,8 @@ public class RankingMetrics {
                            (array_agg(fixture_id ORDER BY kickoff_time DESC, fixture_id DESC)
                                FILTER (WHERE usable_identity))[1] AS latest_fixture_id,
                            count(*) FILTER (WHERE usable_identity AND minutes BETWEEN 0 AND 90) AS usable_rows,
+                           count(*) FILTER (WHERE usable_identity AND minutes BETWEEN 1 AND 90) AS appearances,
+                           count(*) FILTER (WHERE usable_identity AND minutes BETWEEN 60 AND 90) AS sixty_plus,
                            COALESCE(sum(minutes) FILTER (WHERE usable_identity
                                AND minutes BETWEEN 0 AND 90), 0) AS mins,
                            COALESCE(sum(expected_goals) FILTER (WHERE usable_identity
@@ -760,6 +766,8 @@ public class RankingMetrics {
                        count(*) FILTER (WHERE p.player_id IS NOT NULL
                            AND (p.minutes < 0 OR p.minutes > 90)) AS invalid_minutes,
                        count(*) FILTER (WHERE p.minutes BETWEEN 0 AND 90) AS usable_rows,
+                       count(*) FILTER (WHERE p.minutes BETWEEN 1 AND 90) AS appearances,
+                       count(*) FILTER (WHERE p.minutes BETWEEN 60 AND 90) AS sixty_plus,
                        COALESCE(sum(p.minutes) FILTER (WHERE p.minutes BETWEEN 0 AND 90), 0) AS mins,
                        COALESCE(sum(p.expected_goals) FILTER (WHERE p.minutes BETWEEN 0 AND 90), 0) AS xg,
                        count(*) FILTER (WHERE p.minutes BETWEEN 0 AND 90
@@ -841,6 +849,8 @@ public class RankingMetrics {
         aggregate.observed = integer(row.get("observed"));
         aggregate.invalidMinutes = integer(row.get("invalid_minutes"));
         aggregate.usableRows = integer(row.get("usable_rows"));
+        aggregate.appearances = integer(row.get("appearances"));
+        aggregate.sixtyPlus = integer(row.get("sixty_plus"));
         aggregate.totalMinutes = integer(row.get("mins"));
         aggregate.xg = number(row.get("xg"));
         aggregate.xgCount = integer(row.get("xg_count"));
@@ -858,12 +868,19 @@ public class RankingMetrics {
         Map<String, Object> metrics = new LinkedHashMap<>();
         metrics.put("mins", aggregate.totalMinutes);
         metrics.put("fixtures", aggregate.expected);
+        metrics.put("expected_minutes", (double) aggregate.totalMinutes / aggregate.usableRows);
+        if (aggregate.usableRows == aggregate.expected) {
+            metrics.put("appearance_rate", (double) aggregate.appearances / aggregate.usableRows);
+            metrics.put("sixty_rate", (double) aggregate.sixtyPlus / aggregate.usableRows);
+        }
         if (aggregate.totalMinutes > 0) {
             if (aggregate.xgCount == aggregate.usableRows) {
                 metrics.put("xg90", aggregate.xg * 90 / aggregate.totalMinutes);
+                metrics.put("xg_per_fixture", aggregate.xg / aggregate.usableRows);
             }
             if (aggregate.xaCount == aggregate.usableRows) {
                 metrics.put("xa90", aggregate.xa * 90 / aggregate.totalMinutes);
+                metrics.put("xa_per_fixture", aggregate.xa / aggregate.usableRows);
             }
         }
         metrics.put("defcon_matches", aggregate.defconCount);

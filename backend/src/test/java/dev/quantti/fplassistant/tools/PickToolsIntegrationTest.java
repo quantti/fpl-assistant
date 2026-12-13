@@ -283,17 +283,17 @@ class PickToolsIntegrationTest {
         String result = tools.getDifferentialPicks("any", 10, 5);
 
         assertThat(result).contains("Differential picks")
-                .contains("Reliable", "Mixed", "Defender", "Keeper", "Cameo")
+                .contains("Reliable", "Mixed", "Defender", "Keeper")
                 .contains("expected points/fixture", "horizon expected points")
                 .contains("complete FPL schedule capture at " + CAPTURED_AT)
                 .contains("Avg FDR")
-                .contains("minutes note: 20 minutes vs")
-                .contains("minutes note: 30 minutes vs")
+                .contains("minutes note: 30 minutes vs", "appearance 1.67, attack 3.50")
+                .doesNotContain(" Cameo (")
                 .doesNotContain(" Doubtful (").doesNotContain(" LostRole (")
                 .doesNotContain(" Newcomer (").doesNotContain(" Injured (")
                 .doesNotContain("realised points/fixture").doesNotContain("Pts/90");
-        assertThat(tools.getCaptainCandidates(5)).contains(" Mixed (", " Cameo (")
-                .doesNotContain(" LostRole (");
+        assertThat(tools.getCaptainCandidates(5)).contains(" Mixed (")
+                .doesNotContain(" Cameo (", " LostRole (");
     }
 
     /**
@@ -405,7 +405,7 @@ class PickToolsIntegrationTest {
 
         // Opponent identities come from the full daily capture, not from selectable players.
         assertThat(defender).contains("CS ").contains(" over 2 fixtures (vs ")
-                .containsPattern("vs (K\\d\\d|team \\d+) [ha] \\d+% at xGA \\d+\\.\\d\\d")
+                .containsPattern("vs (K\\d\\d|team \\d+) [ha] \\d+% team CS at xGA \\d+\\.\\d\\d")
                 .doesNotContain("season-average").doesNotContain("at xGC");
     }
 
@@ -500,7 +500,7 @@ class PickToolsIntegrationTest {
         String result = tools.getDifferentialPicks("any", 100, 5);
 
         assertThat(result).contains("availability risk 12")
-                .contains("unknown current evidence 2")
+                .contains("unknown current evidence 1", "insufficient projection evidence 2")
                 .doesNotContain("consistently under-60");
     }
 

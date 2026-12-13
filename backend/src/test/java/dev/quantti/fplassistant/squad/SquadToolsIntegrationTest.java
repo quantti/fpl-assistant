@@ -504,16 +504,17 @@ class SquadToolsIntegrationTest {
     }
 
     @Test
-    void aMixedMinutePinCanStartWhenItsProjectionIsStrong() {
+    void aMixedMinutePinCanStartWithAUsableAttackSample() {
         int id = 12_415;
         insert(id, "MixedPin", "Mixed Pin", 0, 3, 40, 1.0, 2.0);
-        int fixture = jdbc.queryForObject("SELECT fixture_id FROM player_fixture_stats"
-                        + " WHERE season_id = ? AND player_id = ?"
-                        + " ORDER BY kickoff_time DESC, fixture_id DESC LIMIT 1", Integer.class,
-                SEASON_ID, id);
-        jdbc.update("UPDATE player_fixture_stats SET minutes = CASE WHEN fixture_id = ? THEN 60"
-                + " ELSE 30 END WHERE season_id = ? AND player_id = ?", fixture, SEASON_ID, id);
+        jdbc.update("UPDATE player_fixture_stats SET minutes = CASE gameweek WHEN 1 THEN 29"
+                + " WHEN 2 THEN 90 ELSE 60 END WHERE season_id = ? AND player_id = ?", SEASON_ID, id);
+        String belowFloor = tools.buildSquad("MixedPin", "", "", 100.0, 5, "");
+        assertThat(bench(belowFloor)).contains("MixedPin", "insufficient evidence to project points");
+        assertThat(startingXi(belowFloor)).doesNotContain("MixedPin");
 
+        jdbc.update("UPDATE player_fixture_stats SET minutes = 30 WHERE season_id = ?"
+                + " AND player_id = ? AND gameweek = 1", SEASON_ID, id);
         String output = tools.buildSquad("MixedPin", "", "", 100.0, 5, "");
 
         assertThat(output).contains("MixedPin: included ✓");

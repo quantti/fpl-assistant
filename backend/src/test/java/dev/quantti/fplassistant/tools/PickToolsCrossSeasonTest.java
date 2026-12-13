@@ -166,8 +166,9 @@ class PickToolsCrossSeasonTest {
                 3, Map.of("mins", 900.0, "fixtures", 10, "xg90", 0.8, "xa90", 0.2),
                 historicalWindow);
         SeasonBlend.Blended ability = new SeasonBlend.Blended(
-                Map.of("mins", 900.0, "xg90", 0.8, "xa90", 0.2,
-                        "blend_weight", 1.0, "blend_matches", 10, "blend_has_previous", false),
+                Map.of("xg_per_fixture", 0.8, "xa_per_fixture", 0.2,
+                        "appearance_rate", 1.0, "sixty_rate", 0.9, "expected_minutes", 84.0,
+                        "attack_current_weight", 1.0, "blend_matches", 10, "blend_has_previous", false),
                 1.0, 10, false);
         RankingMetrics.Candidate candidate = new RankingMetrics.Candidate(player, historical,
                 null, ability, MinutesModel.Eligibility.ELIGIBLE);

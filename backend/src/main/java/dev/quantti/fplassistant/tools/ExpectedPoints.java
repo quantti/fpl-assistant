@@ -26,7 +26,7 @@ public final class ExpectedPoints {
     public static final double[] GOAL_POINTS = {0, 6, 6, 5, 4};
     public static final double[] CLEAN_SHEET_POINTS = {0, 4, 4, 1, 0};
     public static final double ASSIST_POINTS = 3;
-    public static final double APPEARANCE_POINTS = 2;
+    public static final int MIN_ATTACK_SAMPLE_MINUTES = 180;
 
     /**
      * Latest recorded current-club observations read per player when metrics come from the season
@@ -106,44 +106,40 @@ public final class ExpectedPoints {
     }
 
     /**
-     * Expected FPL points for one assumed full fixture. The ranking deliberately does not use
-     * observed appearance, 60+ or expected-minute rates: those facts are disclosed separately,
-     * never converted into a recommendation advantage. Attack remains the player's xG/xA per-90
-     * ability, clean sheets use the fixture's projected concession and DefCon uses its action-rate
-     * estimate. A missing attack rate makes the expected-points projection unavailable rather than
-     * substituting minutes or observed points.
+     * A projection needs both current playing-time evidence and a usable attack sample.
      */
+    public static boolean hasProjection(Map<String, Object> row) {
+        return row.get("appearance_rate") instanceof Number && row.get("sixty_rate") instanceof Number
+                && row.get("xg_per_fixture") instanceof Number && row.get("xa_per_fixture") instanceof Number;
+    }
+
+    /** Expected FPL points at the player's observed role, not for an assumed 90 minutes. */
     public static Optional<PerFixture> expectedPerFixture(Map<String, Object> row,
                                                            OptionalDouble projectedGoalsAgainst) {
-        if (!(row.get("xg90") instanceof Number xg) || !(row.get("xa90") instanceof Number xa)) {
+        if (!hasProjection(row)) {
             return Optional.empty();
         }
         int position = ((Number) row.get("element_type")).intValue();
-        double appearance = APPEARANCE_POINTS;
-        double attack = goalPoints(position) * xg.doubleValue() + ASSIST_POINTS * xa.doubleValue();
-        Double cleanSheet;
-        if (cleanSheetPoints(position) == 0) {
-            cleanSheet = 0.0;
-        } else if (projectedGoalsAgainst.isPresent()) {
-            cleanSheet = cleanSheetPoints(position)
-                    * cleanSheetProbability(projectedGoalsAgainst.getAsDouble());
-        } else {
-            cleanSheet = null;
+        double appearanceRate = numeric(row.get("appearance_rate"));
+        double sixtyRate = numeric(row.get("sixty_rate"));
+        double appearance = appearanceRate + sixtyRate;
+        double attack = goalPoints(position) * numeric(row.get("xg_per_fixture"))
+                + ASSIST_POINTS * numeric(row.get("xa_per_fixture"));
+        Double cleanSheet = 0.0;
+        if (cleanSheetPoints(position) > 0 && sixtyRate > 0) {
+            cleanSheet = projectedGoalsAgainst.isPresent()
+                    ? cleanSheetPoints(position) * sixtyRate
+                            * cleanSheetProbability(projectedGoalsAgainst.getAsDouble())
+                    : null;
         }
-        boolean partialDefcon = defconThreshold(position) > 0 && !hasDefconSignal(row, position);
-        double defensiveContribution = defconExpectedPoints(row, position);
+        boolean partialDefcon = appearanceRate > 0 && defconThreshold(position) > 0
+                && !hasDefconSignal(row, position);
+        double defensiveContribution = Math.min(appearanceRate, defconProbability(row, position))
+                * DEFCON_POINTS;
         double points = appearance + attack + (cleanSheet == null ? 0 : cleanSheet)
                 + defensiveContribution;
         return Optional.of(new PerFixture(points, appearance, attack, cleanSheet,
                 defensiveContribution, partialDefcon));
-    }
-
-    /**
-     * Expected defensive-contribution points in an assumed full fixture, estimated from the
-     * player's action mean rather than a coarse count of past threshold crossings.
-     */
-    private static double defconExpectedPoints(Map<String, Object> row, int position) {
-        return defconProbability(row, position) * DEFCON_POINTS;
     }
 
     /**

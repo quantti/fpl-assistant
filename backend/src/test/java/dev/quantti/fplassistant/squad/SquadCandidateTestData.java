@@ -37,8 +37,11 @@ final class SquadCandidateTestData {
 
     static SquadCandidate eligible(int id, String name, String club, int type, int cost,
                                     double ownership, Map<String, Object> metrics) {
+        Map<String, Object> projection = new HashMap<>(Map.of("appearance_rate", 1.0,
+                "sixty_rate", 1.0, "xg_per_fixture", 0.0, "xa_per_fixture", 0.0));
+        projection.putAll(metrics);
         return new SquadCandidate(id, name, name + " Fictitious", club, club.substring(0, 3),
-                type, cost, ownership, "a", null, club.hashCode(), metrics,
+                type, cost, ownership, "a", null, club.hashCode(), projection,
                 SquadCandidate.Tier.RANKABLE, ELIGIBLE_WINDOW,
                 MinutesModel.Eligibility.ELIGIBLE);
     }

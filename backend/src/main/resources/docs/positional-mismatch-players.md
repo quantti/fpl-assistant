@@ -53,8 +53,8 @@ For a player **on** the list: say that they are listed as a defender but play fu
 this is why their attacking numbers read high for the position, and that fixture difficulty argues
 less against them than against a stopper.
 
-For a player **not** on the list: do not infer a role. The pick tools print `xG/90` and `xA/90` for
-every candidate, and `getSetPieceTakers` gives their set-piece duty — those are statements about
+For a player **not** on the list: do not infer a role. The pick tools print expected attacking points
+for every candidate, and `getSetPieceTakers` gives their set-piece duty — those are statements about
 output and duty, and they are legitimate evidence on their own terms. "He produces well for a
 defender" is supportable from that. "He plays as a winger" is not, and must not be said unless he
 appears above.

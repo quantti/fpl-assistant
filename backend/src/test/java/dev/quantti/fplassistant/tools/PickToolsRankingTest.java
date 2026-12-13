@@ -163,8 +163,10 @@ class PickToolsRankingTest {
     private static Map<String, Object> expectedRow(int position, double xg90, double xa90) {
         Map<String, Object> row = new HashMap<>();
         row.put("element_type", position);
-        row.put("xg90", xg90);
-        row.put("xa90", xa90);
+        row.put("xg_per_fixture", xg90);
+        row.put("xa_per_fixture", xa90);
+        row.put("appearance_rate", 1.0);
+        row.put("sixty_rate", 1.0);
         row.put("defcon_matches", 0);
         return row;
     }

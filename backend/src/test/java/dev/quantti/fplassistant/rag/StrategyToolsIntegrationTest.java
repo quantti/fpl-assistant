@@ -73,18 +73,18 @@ class StrategyToolsIntegrationTest {
     }
 
     @Test
-    void realCorpusRetrievesTheFactualMinutesPolicy() {
+    void realCorpusRetrievesTheSquadMinutesPolicy() {
         // Seed the checked-in documents into the isolated store, not the production embeddings.
         ingestionService.ingest("classpath:docs/*.md");
 
         String result = strategyTools.searchStrategyDocs(
-                "Does a 45-minute appearance exclude a player or change the expected points"
-                        + " ranking? What factual note should I give?");
+                "Does a squad starter need a 60-minute outing in the five most recent"
+                        + " current-club fixtures? Is a sub-60 note a separate penalty?");
 
         assertThat(result).contains("FPL Minutes Facts and the 60-Minute Rule")
                 .contains("The ranking-tools policy")
-                .contains("latest five complete observed fixtures")
-                .contains("neutral fact");
+                .contains("latest five recorded current-club fixtures")
+                .contains("does not impose a separate penalty");
     }
 
     @Test

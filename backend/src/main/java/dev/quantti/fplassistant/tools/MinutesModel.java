@@ -6,7 +6,8 @@ public final class MinutesModel {
     public enum Eligibility {
         ELIGIBLE("fresh availability and usable current player evidence"),
         AVAILABILITY_RISK("the fresh FPL capture does not mark the player available"),
-        UNKNOWN_CURRENT_EVIDENCE("current-season evidence is missing, stale or incoherent");
+        UNKNOWN_CURRENT_EVIDENCE("current-season evidence is missing, stale or incoherent"),
+        INSUFFICIENT_PROJECTION_EVIDENCE("playing-time or attacking evidence is insufficient to project points");
 
         private final String reason;
 
