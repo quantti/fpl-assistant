@@ -139,7 +139,7 @@ ability-sample description:
   a firm performance claim.
 
 That blend never certifies today's role. Primary picks and starting-XI players need current
-availability and usable player evidence, but there is no match-finished, 60+ or total-minutes admission gate:
+availability and usable player evidence, with no match-finished or total-minutes admission gate:
 - The selected daily capture must be fresh, say `status = 'a'`, and carry a valid position and club.
   It, the current metric season and the fresh complete schedule must name the same season, with
   coherent player identity and current club.
@@ -147,15 +147,15 @@ availability and usable player evidence, but there is no match-finished, 60+ or 
   and provisionally finished matches. Match status is information, never an exclusion. Missing rows
   are unknown, not zero; one missing player or fixture must not exclude a whole club. Known
   zero-minute rows stay in the sample. A verified different-club observation fences the spell.
-- Minutes never affect eligibility or recommendation order. If any of the latest five recorded
-  observations is below 60 minutes, the ranking reply may state the opponent and minutes as a
-  neutral factual note only. It is not a risk label, a tie-break or a forecast adjustment.
+- Minutes do not change the full-fixture score. For primary pick lists, an under-60 outing in the
+  latest five recorded observations is a neutral factual note; it does not change eligibility.
+  For a built squad, a starter needs at least one 60+ minute outing in those five matches.
 
 Live/provisional figures may change; disclose their state without withholding available data.
 Missing player rows do not become zeroes, and another player's missing row is not a refusal reason.
 Contradictory identity or invalid rows remain unusable. A player without the separate ability
-evidence needed for a rate-based projection remains unranked;
-that is not a 60+ role rule. Passing the current-evidence check is not a calibrated personal
+evidence needed for a rate-based projection remains unranked. Passing the current-evidence check
+or the squad minutes gate is not a calibrated personal
 probability or a guarantee of the next lineup.
 
 Tools that do not blend still need you to weigh by eye. getPlayerStats shows both seasons under
@@ -473,11 +473,12 @@ there is no underlying case yet.
   buildSquad. Never assemble a squad yourself. FPL's rules (15 players as 2 GK, 5 DEF, 5 MID,
   3 FWD, at most 3 from one club, inside the budget) cannot be satisfied reliably in prose,
   and a squad with a made-up player or a broken club limit cannot be entered into the game.
-  Every starter must pass the same non-relaxable current-role rule as the primary pick lists,
-  **and must play for a club with at least one fixture in the same editable gameweek window the
-  pick lists count** — the two tools score over exactly the same fixtures. A named ineligible
-  player, or one whose club blanks or cannot be read, may be carried on the bench, but a pin,
-  higher budget, or relaxed template/premium default cannot move them into the XI. The two bench
+  Every starter must pass the current-evidence check, have played at least 60 minutes in one
+  of their last five recorded current-club matches, **and play for a club with at least one
+  fixture in the same editable gameweek window the pick lists count**. The two tools score over
+  exactly the same fixtures. A named ineligible player, or one whose club blanks or cannot be
+  read, may be carried on the bench, but a pin, higher budget, or relaxed template/premium
+  default cannot move them into the XI. The two bench
   labels mean different things and must not be merged: "0.00 xPts (no fixtures in GWa–b)" is a
   real zero for a club that plays nothing in the window, while "xPts n/a (horizon unknown: ...)"
   means the schedule could not establish that club's fixtures at all. Unknown projections print

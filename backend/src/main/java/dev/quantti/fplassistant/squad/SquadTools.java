@@ -72,10 +72,11 @@ public class SquadTools implements FplTool {
             Every XI player needs a fresh available ('a') daily capture with valid position/club,
             coherent same-season identity and usable current-club player observations. Live and
             provisionally finished match rows are usable; missing rows are unknown, not zero.
-            Minutes do not affect a player's score or XI eligibility; an under-60 appearance in
-            the latest five recorded observations is a factual pick-list note only. Doubtful
-            availability or incoherent player evidence causes abstention, and last-season history
-            cannot certify the current role. Every starter must also play
+            Every starter must have played at least 60 minutes in one of their latest five
+            recorded current-club matches. Low minutes do not change the full-fixture score,
+            but they can keep a player out of the XI. Doubtful availability or incoherent player
+            evidence also prevents a start, and last-season history cannot certify the current
+            role. Every starter must also play
             for a club with at least one fixture in the editable window of the next nextN calendar
             gameweeks, counted from the next deadline in the captured schedule. A club blanked
             across that window, or one whose schedule is unresolved, can be bought for the bench
@@ -200,8 +201,9 @@ public class SquadTools implements FplTool {
                     candidates, scores, constraints, pinned, excludedPlayers, playableClubs);
             if (solved.isEmpty()) {
                 return evidenceHeader + "\nThose constraints cannot all be met while every starter"
-                        + " plays for a club with at least one fixture in the horizon. Pins can"
-                        + " occupy the bench but cannot waive that XI rule; review the formation,"
+                        + " meets the availability and recent minutes rules and plays for a club"
+                        + " with at least one fixture in the horizon. Pins can occupy the bench"
+                        + " but cannot waive those XI rules; review the formation,"
                         + " exclusions, club quotas and budget together.";
             }
 

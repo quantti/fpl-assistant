@@ -226,8 +226,9 @@ public final class SquadFormatter {
                 }
             }
         }
-        if (!player.mayStart()) {
-            line.append(" — bench only: ").append(player.eligibility().reason());
+        String startingRestriction = player.startingRestriction();
+        if (startingRestriction != null) {
+            line.append(" — bench only: ").append(startingRestriction);
         }
         if (player.isDoubtful()) {
             line.append(" — DOUBTFUL: ").append(player.news());

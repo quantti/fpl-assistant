@@ -29,7 +29,8 @@ final class SquadCandidateTestData {
             new RankingMetrics.MinutesWindow(true, RankingMetrics.WindowReason.COMPLETE, 1,
                     Instant.parse("2026-08-01T12:00:00Z"),
                     Instant.parse("2026-08-03T12:00:00Z"),
-                    3, 3, List.of());
+                    3, 3, List.of(new RankingMetrics.FixtureOutcome(1,
+                            Instant.parse("2026-08-03T12:00:00Z"), 90)));
 
     private SquadCandidateTestData() {
     }

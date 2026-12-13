@@ -10,7 +10,7 @@ import dev.quantti.fplassistant.tools.ExpectedPoints;
 /**
  * Turns the shared per-fixture expectation into what a player is worth over the fixtures his club
  * actually plays in the editable gameweek window. Availability and complete evidence decide
- * whether a player can start; minutes do not alter the projection or admission.
+ * whether a player can start; the recent-minutes gate does not alter this full-fixture projection.
  *
  * <p>The window itself is {@link HorizonFixtures}' — the same derivation the pick tools rank on,
  * over the same captured schedule that supplied the current-role evidence. This class used to
