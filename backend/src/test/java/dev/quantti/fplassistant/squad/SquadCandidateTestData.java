@@ -29,15 +29,19 @@ final class SquadCandidateTestData {
             new RankingMetrics.MinutesWindow(true, RankingMetrics.WindowReason.COMPLETE, 1,
                     Instant.parse("2026-08-01T12:00:00Z"),
                     Instant.parse("2026-08-03T12:00:00Z"),
-                    3, 3, List.of());
+                    3, 3, List.of(new RankingMetrics.FixtureOutcome(1,
+                            Instant.parse("2026-08-03T12:00:00Z"), 90)));
 
     private SquadCandidateTestData() {
     }
 
     static SquadCandidate eligible(int id, String name, String club, int type, int cost,
                                     double ownership, Map<String, Object> metrics) {
+        Map<String, Object> projection = new HashMap<>(Map.of("appearance_rate", 1.0,
+                "sixty_rate", 1.0, "xg_per_fixture", 0.0, "xa_per_fixture", 0.0));
+        projection.putAll(metrics);
         return new SquadCandidate(id, name, name + " Fictitious", club, club.substring(0, 3),
-                type, cost, ownership, "a", null, club.hashCode(), metrics,
+                type, cost, ownership, "a", null, club.hashCode(), projection,
                 SquadCandidate.Tier.RANKABLE, ELIGIBLE_WINDOW,
                 MinutesModel.Eligibility.ELIGIBLE);
     }

@@ -72,10 +72,10 @@ public class SquadTools implements FplTool {
             Every XI player needs a fresh available ('a') daily capture with valid position/club,
             coherent same-season identity and usable current-club player observations. Live and
             provisionally finished match rows are usable; missing rows are unknown, not zero.
-            Minutes do not affect a player's score or XI eligibility; an under-60 appearance in
-            the latest five recorded observations is a factual pick-list note only. Doubtful
-            availability or incoherent player evidence causes abstention, and last-season history
-            cannot certify the current role. Every starter must also play
+            Every starter must have played at least 60 minutes in one of their latest five
+            recorded current-club matches, and have enough evidence for an expected-points
+            projection. Doubtful availability or incoherent player evidence also prevents a
+            start, and last-season history cannot certify the current role. Every starter must play
             for a club with at least one fixture in the editable window of the next nextN calendar
             gameweeks, counted from the next deadline in the captured schedule. A club blanked
             across that window, or one whose schedule is unresolved, can be bought for the bench
@@ -83,11 +83,11 @@ public class SquadTools implements FplTool {
             An unfinished match or another player's missing data never excludes a whole club.
             An ineligible mustInclude may be bought only on the bench. This history is not a
             future-start guarantee, and a pin, budget or relaxed template/premium default cannot
-            waive it. Ranking uses full-fixture expected points: xG/xA ability, fixture-specific
-            clean-sheet probability, DefCon and coarse captured-schedule FDR on the attacking term
-            only, summed over the club's fixtures in that same window — a double gameweek adds one,
-            a blank removes one. It does not use realised points, observed minutes, 60+ rates or
-            expected minutes. A fixture with no published FDR is scored at a neutral 3 and labelled.
+            waive it. Ranking uses the same playing-time-adjusted points as the pick tools, with
+            the squad's coarse captured-schedule FDR adjustment on attack only. Attack uses
+            xG/xA per recorded fixture from a season sample of at least 180 minutes, never per 90.
+            Points sum over club fixtures: a double gameweek adds one, a blank removes one.
+            Realised points do not affect the score. Unpublished FDR is scored at neutral 3 and labelled.
             Unknown projections have zero optimiser weight but are printed n/a/unscored, never as
             a zero forecast. NOT ranked on form. The reply attributes daily prices, the FPL player
             metric season, FPL schedule and Understat team xG/xGA with separate capture/sample dates.
@@ -200,8 +200,9 @@ public class SquadTools implements FplTool {
                     candidates, scores, constraints, pinned, excludedPlayers, playableClubs);
             if (solved.isEmpty()) {
                 return evidenceHeader + "\nThose constraints cannot all be met while every starter"
-                        + " plays for a club with at least one fixture in the horizon. Pins can"
-                        + " occupy the bench but cannot waive that XI rule; review the formation,"
+                        + " meets the availability and recent minutes rules and plays for a club"
+                        + " with at least one fixture in the horizon. Pins can occupy the bench"
+                        + " but cannot waive those XI rules; review the formation,"
                         + " exclusions, club quotas and budget together.";
             }
 

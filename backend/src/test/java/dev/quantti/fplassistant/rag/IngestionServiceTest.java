@@ -326,7 +326,7 @@ class IngestionServiceTest {
     }
 
     @Test
-    void minutesStrategyKeepsRulesAndFactualNotePolicyInSelfContainedChunks() throws Exception {
+    void minutesStrategyKeepsScoringAndSquadEligibilityInSelfContainedChunks() throws Exception {
         String file = "strategy-minutes-and-rotation.md";
         String markdown = new ClassPathResource("docs/" + file)
                 .getContentAsString(StandardCharsets.UTF_8);
@@ -349,8 +349,12 @@ class IngestionServiceTest {
         assertThat(chunks).filteredOn(c -> "The ranking-tools policy"
                         .equals(c.getMetadata().get("section")))
                 .singleElement().satisfies(chunk -> assertThat(chunk.getText())
-                        .contains("fresh availability", "latest five complete observed fixtures",
-                                "neutral fact", "minutes risk", "projection adjustment"));
+                        .contains("fresh availability", "latest five recorded current-club fixtures",
+                                "does not impose a separate penalty"));
+        assertThat(chunks).filteredOn(c -> "How to explain a recommendation"
+                        .equals(c.getMetadata().get("section")))
+                .singleElement().satisfies(chunk -> assertThat(chunk.getText())
+                        .contains("180 minutes", "not per 90", "fixture-specific clean-sheet points"));
     }
 
     @Test

@@ -19,7 +19,7 @@ Reference document on FPL captaincy theory and the Triple Captain (TC) chip: sel
 **Player profile**
 
 - Premium player: the captain should be the team's undisputed talisman (e.g. Salah, Haaland, Isak, Palmer). Cheap players rarely have the ceiling for a haul.
-- Availability and evidence quality: the primary captain ranking requires a fresh available status and complete same-season, current-club evidence. Observed minutes do not alter its projection, eligibility or order. A sub-60 appearance in the latest five complete observations can be relayed as a neutral fact only; it is not a rotation penalty. See `strategy-minutes-and-rotation.md`. Availability is historical evidence, never a guarantee of the next lineup.
+- Availability and evidence quality: captain picks require fresh availability, complete current-club evidence and a usable points projection. The projection accounts for observed playing time; a sub-60 note is not a separate penalty or a guarantee about the next lineup. See `strategy-minutes-and-rotation.md`.
 - Penalty duty: adds hidden upside independent of open play.
 - Attacking role: goals, assists, shots, big chances, bonus potential.
 - Underlying data: xG, xA, home/away splits and opponent's xG conceded.

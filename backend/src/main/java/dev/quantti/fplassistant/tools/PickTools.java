@@ -22,7 +22,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Pick-advice tools. {@link #getDifferentialPicks} and {@link #getCaptainCandidates} rank
- * eligible players on full-fixture expected FPL points, totalled over every fixture the club
+ * eligible players on playing-time-adjusted expected FPL points, totalled over every fixture the club
  * plays in the next N calendar gameweeks, then on the average fixture difficulty of that same
  * window and ownership. Observed minutes and realised points never change the ranking; role
  * eligibility is a separate current-season evidence rule.
@@ -68,9 +68,9 @@ import org.springframework.stereotype.Component;
  * result, not a reason.
  *
  * <p>The scale is FPL's own scoring, which makes one number fair across positions and across the
- * two kinds of defender. The projection assumes a full fixture: its two appearance points are
- * fixed, attack uses xG/xA ability, clean sheets are projected per fixture from both clubs'
- * expected-goal rates and venue (KAR-30), and DefCon uses the player's action-rate estimate. A
+ * two kinds of defender. Appearance and clean-sheet points account for observed playing time;
+ * attack uses xG/xA per recorded fixture. Clean sheets use both clubs' expected-goal rates and
+ * venue (KAR-30), and DefCon uses the player's action-rate estimate. A
  * goal is worth 6 to a defender and 4 to a forward; a clean sheet is worth 4 to a defender, 1 to
  * a midfielder and nothing to a forward.
  *
@@ -93,7 +93,7 @@ import org.springframework.stereotype.Component;
  *
  * <p>Primary lists require today's {@code a} flag and usable same-season current-club observations.
  * A recent under-60 appearance is a factual note from the latest five recorded observations only:
- * it neither excludes a player nor changes expected points. Doubtful, stale, partial and
+ * the note is not a separate penalty or exclusion. Doubtful, stale, partial and
  * inconsistent evidence is excluded rather than weakened into a probability claim. Passing this
  * historical check never guarantees the next lineup.
  */
@@ -138,14 +138,13 @@ public class PickTools implements FplTool {
             Live and provisionally finished match rows are usable and may change. A missing teammate
             or an unfinished match never excludes a club. Doubtful availability or incoherent
             player evidence causes abstention; last-season history cannot certify a current role.
-            An under-60 appearance in the latest five recorded observations is a factual note only;
-            it neither excludes a player nor changes the score. This history does not guarantee
-            the next start.
-            Ranking totals full-fixture expected FPL points over every fixture the club plays in
-            the next nextN calendar gameweeks (clamped to 1-5, counted from the next editable
-            deadline in that same schedule). It uses xG/xA ability, fixture-specific clean-sheet
-            probability and DefCon; it does not use realised points, observed minutes, 60+ rates
-            or expected minutes. A double gameweek adds a fixture, a blank removes one. A pick
+            Under-60 notes are not a separate exclusion or penalty. Observed appearance and 60+
+            rates inform expected points, not a guarantee of the next start. Attack uses xG/xA
+            per recorded fixture, not per 90; it needs a season sample of at least 180 minutes.
+            Ranking totals expected points over every club fixture in the next nextN calendar
+            gameweeks (clamped to 1-5 and counted from the next editable deadline). It also uses
+            fixture-specific clean-sheet probability and DefCon, not realised points. A double
+            gameweek adds a fixture, a blank removes one. A pick
             also needs a known horizon holding at least one fixture; clubs blanked across the
             window or with an unresolved schedule are excluded and counted, never ranked at zero.
             Ties break on the average FDR of those same fixtures, then ownership. Ability rates
@@ -209,13 +208,13 @@ public class PickTools implements FplTool {
             provisionally finished match rows are usable and may change. A missing teammate or
             an unfinished match never excludes a club. Doubtful availability or incoherent player
             evidence causes abstention; last-season evidence cannot certify today's role.
-            An under-60 appearance in the latest five recorded observations is a factual note only; it neither excludes a
-            player nor changes the score. This history does not guarantee the next start.
-            Ranking totals full-fixture expected FPL points over every fixture the club plays in
-            the next nextN calendar gameweeks (clamped to 1-5, counted from the next editable
-            deadline in that same schedule). It uses xG/xA ability, fixture-specific clean-sheet
-            probability and DefCon; it does not use realised points, observed minutes, 60+ rates
-            or expected minutes. A double gameweek adds a fixture, a blank removes one. A
+            Under-60 notes are not a separate exclusion or penalty. Observed appearance and 60+
+            rates inform expected points, not a guarantee of the next start. Attack uses xG/xA
+            per recorded fixture, not per 90; it needs a season sample of at least 180 minutes.
+            Ranking totals expected points over every club fixture in the next nextN calendar
+            gameweeks (clamped to 1-5 and counted from the next editable deadline). It also uses
+            fixture-specific clean-sheet probability and DefCon, not realised points. A double
+            gameweek adds a fixture, a blank removes one. A
             candidate also needs a known horizon holding at least one fixture; clubs blanked
             across the window or with an unresolved schedule are excluded and counted, never
             ranked at zero. Ties break on the average FDR of those same fixtures, then ownership.
@@ -437,8 +436,8 @@ public class PickTools implements FplTool {
             row.put("news", player.news());
             row.putAll(candidate.blended().metrics());
             row.put("club_short_names", shortNames);
-            if (ExpectedPoints.expectedPerFixture(row, OptionalDouble.empty()).isEmpty()) {
-                exclusions.merge(MinutesModel.Eligibility.UNKNOWN_CURRENT_EVIDENCE, 1,
+            if (!ExpectedPoints.hasProjection(row)) {
+                exclusions.merge(MinutesModel.Eligibility.INSUFFICIENT_PROJECTION_EVIDENCE, 1,
                         Integer::sum);
                 continue;
             }
@@ -527,6 +526,8 @@ public class PickTools implements FplTool {
                 MinutesModel.Eligibility.AVAILABILITY_RISK, 0)
                 + ", unknown current evidence " + counts.getOrDefault(
                         MinutesModel.Eligibility.UNKNOWN_CURRENT_EVIDENCE, 0)
+                + ", insufficient projection evidence " + counts.getOrDefault(
+                        MinutesModel.Eligibility.INSUFFICIENT_PROJECTION_EVIDENCE, 0)
                 + ", no fixtures in the horizon " + selection.knownZeroHorizon()
                 + ", unknown horizon " + selection.unknownHorizon();
     }
@@ -535,14 +536,11 @@ public class PickTools implements FplTool {
      * Whether the expected columns were ever populated for this season. {@code expected_goals}
      * and {@code expected_assists} are {@code NOT NULL DEFAULT 0} like {@code
      * expected_goals_conceded}, so an unfilled season reads as a league in which nobody creates
-     * anything: every xPts/90 collapses to the appearance constant, the whole pool ties, and the
-     * order silently becomes the fixture and ownership tiebreak while the footer still calls it a
-     * ranking on underlying numbers. A single non-zero anywhere is enough to rule that out.
+     * anything. A single non-zero figure is enough to rule out an all-zero attacking sample.
      */
     private static boolean noUnderlyingSignal(List<Map<String, Object>> rows) {
         return !rows.isEmpty() && rows.stream().allMatch(r ->
-                r.get("xg90") instanceof Number && r.get("xa90") instanceof Number
-                        && numeric(r.get("xg90")) == 0 && numeric(r.get("xa90")) == 0);
+                numeric(r.get("xg_per_fixture")) == 0 && numeric(r.get("xa_per_fixture")) == 0);
     }
 
     private String formatPicks(String heading, Selection selection,
@@ -565,13 +563,13 @@ public class PickTools implements FplTool {
                     (RankingMetrics.Candidate) row.get("ranking_candidate");
             out.append(String.format(Locale.ROOT,
                     "  %s %s (%s) £%sm | Own %s%% | expected points/fixture %s"
-                            + " | fixtures %d in %s | horizon expected points %s | %s%s%s"
+                            + " | fixtures %d in %s | horizon expected points %s | %s recent min/fixture | %s%s%s"
                             + " | Avg FDR %s\n",
                     positionLabel(position), row.get("web_name"), row.get("team_short"),
                     fixed(((Number) row.get("now_cost")).intValue() / 10.0, 1),
                     row.get("selected_by_percent"), fixed(score(row), 2),
                     fixtureCount(row, windows), range, fixed(horizonScore(row, windows), 2),
-                    components(row), blendSegment(row, metric), minutesNote(row, candidate, snapshot),
+                    fixed(numeric(row.get("expected_minutes")), 1), components(row), blendSegment(row, metric), minutesNote(row, candidate, snapshot),
                     avgFdr.isPresent() ? fixed(avgFdr.getAsDouble(), 1) : "n/a"));
         }
         out.append(footer(metric, horizon));
@@ -579,7 +577,7 @@ public class PickTools implements FplTool {
                 .append(selection.matchingCapturePlayers()).append(". Exclusions: ")
                 .append(exclusionCounts(selection)).append(".\n");
         if (noUnderlyingSignal(ranked)) {
-            out.append("WARNING: every player here has xG/90 and xA/90 of 0.00. Treat the")
+            out.append("WARNING: every player here has zero xG and xA per fixture. Treat the")
                     .append(" underlying attacking columns as unavailable rather than as form.\n");
         }
         return out.toString();
@@ -596,16 +594,16 @@ public class PickTools implements FplTool {
         }
         String cur = metric.played().code();
         String prev = metric.previousCode();
-        int pct = (int) Math.round(numeric(row.get("blend_weight")) * 100);
+        int pct = (int) Math.round(numeric(row.get("attack_current_weight")) * 100);
         int matches = (int) numeric(row.get("blend_matches"));
         if (!Boolean.TRUE.equals(row.get("blend_has_previous"))) {
             return " | " + cur + " only — no " + prev + " record (" + matches
                     + " fixtures this season)";
         }
         if (pct >= 100) {
-            return " | " + cur + " only (" + matches + " fixtures this season)";
+            return " | attack " + cur + " only (" + matches + " fixtures this season)";
         }
-        return " | blend " + pct + "% " + cur + ", " + (100 - pct) + "% " + prev
+        return " | attack blend " + pct + "% " + cur + ", " + (100 - pct) + "% " + prev
                 + " (" + matches + " fixtures this season)";
     }
 
@@ -632,6 +630,9 @@ public class PickTools implements FplTool {
         if (ExpectedPoints.cleanSheetPoints(position) == 0) {
             return "CS 0.00 (none at this position)";
         }
+        if (numeric(row.get("sixty_rate")) == 0) {
+            return "CS 0.00 (no observed 60-minute outing in the current sample)";
+        }
         double total = 0;
         int unavailable = 0;
         List<String> legs = new ArrayList<>(fixtures.size());
@@ -645,7 +646,7 @@ public class PickTools implements FplTool {
             }
             total += leg.components().cleanSheet();
             legs.add(opponent + " " + Math.round(100 * ExpectedPoints.cleanSheetProbability(
-                    leg.goalsAgainst().getAsDouble())) + "% at xGA "
+                    leg.goalsAgainst().getAsDouble())) + "% team CS at xGA "
                     + fixed(leg.goalsAgainst().getAsDouble(), 2));
         }
         String head = unavailable == fixtures.size()
@@ -658,7 +659,7 @@ public class PickTools implements FplTool {
                                 + (unavailable == 1 ? "" : "s") + ")" : "");
     }
 
-    /** Factual disclosure only: recent low minutes neither alter the score nor exclude a player. */
+    /** Factual detail for the most recent fixtures, not a separate score penalty. */
     private static String minutesNote(Map<String, Object> row, RankingMetrics.Candidate candidate,
                                       RankingMetrics.Snapshot snapshot) {
         RankingMetrics.MinutesWindow window = candidate.current().window();
@@ -693,7 +694,7 @@ public class PickTools implements FplTool {
     private String footer(MetricSeasons metric, HorizonFixtures.Result horizon) {
         String range = gameweekRange(horizon);
         StringBuilder out = new StringBuilder("\nRanked by expected FPL points: each player's"
-                + " full-fixture expected score totalled over every fixture their club plays in"
+                + " playing-time-adjusted score totalled over every fixture their club plays in"
                 + " the next " + horizon.requestedGameweeks() + " calendar gameweeks, " + range
                 + ".");
         if (horizon.truncated()) {
@@ -706,15 +707,18 @@ public class PickTools implements FplTool {
                 + " blank removes one. Ties break on the average FDR of those same fixtures"
                 + " (unknown last), then ownership, then element id; FDR is a tie-break, never"
                 + " a multiplier.\n");
-        out.append("Expected points use full-fixture xG/xA ability, fixture-specific clean-sheet"
-                + " probability and DefCon. Observed minutes, 60+ history and realised points"
-                + " do not alter the ranking. A recent under-60 appearance is a factual note on"
-                + " that player's row only. A fixture with no club projection is n/a and its row"
+        out.append("Expected points use xG/xA per recorded fixture, not per 90. Current appearance"
+                + " and 60-minute rates determine appearance points; the 60-minute rate also weights"
+                + " fixture-specific clean-sheet points. DefCon is bounded by the appearance rate."
+                + " Realised points do not alter ranking. When a club projection is needed but missing,"
+                + " its clean-sheet term is n/a and the row"
                 + " is partial. Club rates use Understat and the shared ramp keyed on each club's"
                 + " own completed Understat matches, independently of player evidence.\n");
         if (metric.blending()) {
-            out.append("Ability rates follow the one player-specific ramp: 1 recorded current"
-                    + " fixture 10%, 2: 30%, 3: 60%, 4: 80%, 5-7: 90%, 8+: 100%.\n");
+            out.append("Attack uses season samples of at least 180 minutes. When both qualify,"
+                    + " the current share is 10% after one recorded fixture, 30% after two, 60% after"
+                    + " three, 80% after four, 90% after five to seven and 100% from eight. Previous"
+                    + " attack output is reduced when the current playing time is lower.\n");
         }
         out.append("Only fresh available players with usable current-club observations qualify."
                 + " Missing rows are unknown, not zero; live/provisional rows may change."

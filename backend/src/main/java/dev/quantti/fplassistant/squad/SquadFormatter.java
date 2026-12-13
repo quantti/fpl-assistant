@@ -7,7 +7,6 @@ import java.util.Objects;
 
 import dev.quantti.fplassistant.schedule.HorizonFixtures;
 import dev.quantti.fplassistant.tools.DataAge;
-import dev.quantti.fplassistant.tools.ExpectedPoints;
 
 /**
  * Renders a solved squad.
@@ -215,19 +214,14 @@ public final class SquadFormatter {
             line.append(" — bench body, no rankable ability record; unscored");
         } else {
             line.append(" — ").append(expectedPoints(projection, horizon));
-            Object hasPrevious = player.metrics().get("blend_has_previous");
-            if (hasPrevious != null) {
-                int pct = (int) Math.round(
-                        ExpectedPoints.numeric(player.metrics().get("blend_weight")) * 100);
-                if (!Boolean.TRUE.equals(hasPrevious)) {
-                    line.append(" (this season only — no previous record)");
-                } else if (pct < 100) {
-                    line.append(" (this season ").append(pct).append("%)");
-                }
+            if (player.metrics().get("attack_current_weight") instanceof Number weight) {
+                int pct = (int) Math.round(weight.doubleValue() * 100);
+                line.append(" (attack: this season ").append(pct).append("%)");
             }
         }
-        if (!player.mayStart()) {
-            line.append(" — bench only: ").append(player.eligibility().reason());
+        String startingRestriction = player.startingRestriction();
+        if (startingRestriction != null) {
+            line.append(" — bench only: ").append(startingRestriction);
         }
         if (player.isDoubtful()) {
             line.append(" — DOUBTFUL: ").append(player.news());

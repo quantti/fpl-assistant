@@ -46,7 +46,7 @@ Reference document mapping where FPL consensus and content live: subreddits, X/T
 
 ## How to weigh sources
 
-- Availability and confirmed roles outrank friendly scorelines: prefer reliable team-news and line-up reports, but do not turn historical minutes into a ranking penalty.
+- Availability and confirmed roles outrank friendly scorelines. Prefer reliable team news over guessing why recorded minutes were low.
 - Ownership is a signal of consensus, not proof of quality: high ownership means rank protection; low ownership is only a reason to pick someone if their expected points are competitive.
 - Check set-piece and penalty takers before trusting "on pens" claims — pre-season misses rarely change the taker.
 - Weigh timely content by age: pre-season consensus expires at the GW1 deadline; in-season, recent form and fixtures outweigh pre-season expectations.

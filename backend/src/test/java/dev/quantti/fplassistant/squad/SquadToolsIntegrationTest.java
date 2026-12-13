@@ -482,30 +482,39 @@ class SquadToolsIntegrationTest {
     }
 
     @Test
-    void anUnderSixtyPinCanStartWhenItsExpectedPointsAreStrong() {
-        int id = 12_414;
-        insert(id, "CameoPin", "Cameo Pin", 0, 3, 40, 1.0, 2.0);
-        jdbc.update("UPDATE player_fixture_stats SET minutes = 20 WHERE season_id = ?"
-                + " AND player_id = ?", SEASON_ID, id);
+    void cameoOnlyMidfieldersCannotStartOrCaptainEvenWithStrongScoresOrAPin() {
+        String[] names = {"Gozo", "Carvalho", "Barco", "Garnacho"};
+        int[] cameoMinutes = {8, 22, 16, 3};
+        for (int i = 0; i < names.length; i++) {
+            int id = 12_440 + i;
+            insert(id, names[i], names[i] + " Test", i, 3, 48, 1.0, 1.0);
+            jdbc.update("UPDATE player_fixture_stats SET minutes = CASE WHEN gameweek = 3 THEN ?"
+                    + " ELSE 0 END, expected_goals = CASE WHEN gameweek = 3 THEN expected_goals"
+                    + " ELSE 0 END, expected_assists = 0, starts = 0 WHERE season_id = ? AND player_id = ?",
+                    cameoMinutes[i], SEASON_ID, id);
+        }
 
-        String output = tools.buildSquad("CameoPin", "", "", 100.0, 5, "");
+        String output = tools.buildSquad("Gozo", "", "", 100.0, 1, "3-4-3");
 
-        assertThat(output).contains("CameoPin: included ✓");
-        assertThat(startingXi(output)).contains("CameoPin");
+        assertThat(output).contains("Gozo: included ✓");
+        assertThat(startingXi(output)).doesNotContain(names);
+        assertThat(named(output, "Captain: ")).isNotIn((Object[]) names);
+        assertThat(named(output, "Vice-captain: ")).isNotIn((Object[]) names);
+        assertThat(bench(output)).contains("Gozo", "no 60-minute outing in the last five recorded club matches");
     }
 
     @Test
-    void aMixedMinutePinCanStartWhenItsProjectionIsStrong() {
+    void aMixedMinutePinCanStartWithAUsableAttackSample() {
         int id = 12_415;
         insert(id, "MixedPin", "Mixed Pin", 0, 3, 40, 1.0, 2.0);
-        int fixture = jdbc.queryForObject("SELECT fixture_id FROM player_fixture_stats"
-                        + " WHERE season_id = ? AND player_id = ?"
-                        + " ORDER BY kickoff_time DESC, fixture_id DESC LIMIT 1", Integer.class,
-                SEASON_ID, id);
-        jdbc.update("UPDATE player_fixture_stats SET minutes = 30, starts = 0"
-                + " WHERE season_id = ? AND player_id = ? AND fixture_id = ?",
-                SEASON_ID, id, fixture);
+        jdbc.update("UPDATE player_fixture_stats SET minutes = CASE gameweek WHEN 1 THEN 29"
+                + " WHEN 2 THEN 90 ELSE 60 END WHERE season_id = ? AND player_id = ?", SEASON_ID, id);
+        String belowFloor = tools.buildSquad("MixedPin", "", "", 100.0, 5, "");
+        assertThat(bench(belowFloor)).contains("MixedPin", "insufficient evidence to project points");
+        assertThat(startingXi(belowFloor)).doesNotContain("MixedPin");
 
+        jdbc.update("UPDATE player_fixture_stats SET minutes = 30 WHERE season_id = ?"
+                + " AND player_id = ? AND gameweek = 1", SEASON_ID, id);
         String output = tools.buildSquad("MixedPin", "", "", 100.0, 5, "");
 
         assertThat(output).contains("MixedPin: included ✓");

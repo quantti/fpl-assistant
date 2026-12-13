@@ -38,7 +38,7 @@ Lower ownership = higher rank impact on a haul, and bigger rank loss on a blank.
 Pass all five → real differential. Pass four → watch-list. Pass three or fewer → a punt (and punts tank seasons).
 
 1. **Strong underlying numbers**: xG, xA, shots on target, big chances above what ownership implies; look for the gap between doing and scoring.
-2. **Availability and evidence quality**: use a fresh available status and coherent complete current-season, current-club evidence. The ranking does not use observed or expected minutes as a score, exclusion or tie-break. A sub-60 appearance in the latest five complete observations is a factual note only. Stale or incomplete evidence means abstention, and no record guarantees the next start. See `strategy-minutes-and-rotation.md`.
+2. **Availability and evidence quality**: use fresh availability, complete current-club evidence and a usable points projection. The ranking accounts for observed playing time. A sub-60 note is not a separate penalty and no record guarantees the next start. See `strategy-minutes-and-rotation.md`.
 3. **Favourable upcoming fixtures**: a 4-Gameweek run rated ~2 or better defensively; rollercoaster fixtures = coin flip.
 4. **Clear role**: set-piece taker, penalty taker, primary creator, goal-scoring forward — a defined route to points, not "might pop up with a goal".
 5. **A reason for low ownership**: small team nobody watches (green light) versus a current availability concern or no clear route to points (red flag). Missing this step is the most common error.

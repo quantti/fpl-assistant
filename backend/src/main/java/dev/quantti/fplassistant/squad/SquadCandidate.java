@@ -2,6 +2,7 @@ package dev.quantti.fplassistant.squad;
 
 import java.util.Map;
 
+import dev.quantti.fplassistant.tools.ExpectedPoints;
 import dev.quantti.fplassistant.tools.MinutesModel;
 import dev.quantti.fplassistant.tools.RankingMetrics;
 
@@ -32,6 +33,21 @@ public record SquadCandidate(
     }
 
     public boolean mayStart() {
-        return tier == Tier.RANKABLE && eligibility == MinutesModel.Eligibility.ELIGIBLE;
+        return startingRestriction() == null;
+    }
+
+    String startingRestriction() {
+        if (eligibility != MinutesModel.Eligibility.ELIGIBLE) {
+            return eligibility.reason();
+        }
+        if (tier != Tier.RANKABLE) {
+            return "no rankable ability record";
+        }
+        boolean recentSixty = minutesWindow != null && minutesWindow.recentFixtures().stream()
+                .anyMatch(fixture -> fixture.minutes() != null && fixture.minutes() >= 60);
+        if (!recentSixty) {
+            return "no 60-minute outing in the last five recorded club matches";
+        }
+        return ExpectedPoints.hasProjection(metrics) ? null : "insufficient evidence to project points";
     }
 }

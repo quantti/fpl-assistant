@@ -81,8 +81,10 @@ class HorizonScorerIntegrationTest {
     private static SquadCandidate playerAt(int teamId) {
         Map<String, Object> metrics = new HashMap<>();
         metrics.put("element_type", 4);
-        metrics.put("xg90", BigDecimal.valueOf(0.5));
-        metrics.put("xa90", BigDecimal.ZERO);
+        metrics.put("xg_per_fixture", BigDecimal.valueOf(0.5));
+        metrics.put("xa_per_fixture", BigDecimal.ZERO);
+        metrics.put("appearance_rate", 1.0);
+        metrics.put("sixty_rate", 1.0);
         metrics.put("defcon_avg", BigDecimal.ZERO);
         metrics.put("defcon_matches", 2);
         return new SquadCandidate(teamId, "P" + teamId, "Player " + teamId, "Club " + teamId,

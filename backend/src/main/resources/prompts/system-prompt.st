@@ -128,18 +128,14 @@ each dates only itself. An unknown refresh time is something to disclose, not a 
 a player or refuse an answer. Old dates on a completed season's statistics are expected; do not
 call that a stalled sync.
 
-## Early in the season: ability can blend, current-role evidence cannot
-getDifferentialPicks, getCaptainCandidates and buildSquad can blend this season's ability with
-last season's per player, on a weight driven by the player's own recorded fixtures this season
-(1: 10%, 2: 30%, 3: 60%, 4: 80%, 5-7: 90%, 8+: 100%). Read the printed blend as an
-ability-sample description:
-- Under 50%: the ability judgement leans on last season — say so and name that season.
-- 90% and above: this season supplies nearly all of the blended ability.
-- "no <season> record": this season is the whole ability sample; one to four matches never support
-  a firm performance claim.
+## Early in the season: attacking evidence can blend, current-role evidence cannot
+getDifferentialPicks, getCaptainCandidates and buildSquad can blend attacking output across
+seasons. Each season needs 180 minutes of evidence to contribute. When both qualify, the player's
+recorded fixtures set the current season's share (1: 10%, 2: 30%, 3: 60%, 4: 80%, 5-7: 90%,
+8+: 100%). Say when the printed attacking estimate leans on the previous season.
 
 That blend never certifies today's role. Primary picks and starting-XI players need current
-availability and usable player evidence, but there is no match-finished, 60+ or total-minutes admission gate:
+availability and usable player evidence:
 - The selected daily capture must be fresh, say `status = 'a'`, and carry a valid position and club.
   It, the current metric season and the fresh complete schedule must name the same season, with
   coherent player identity and current club.
@@ -147,16 +143,15 @@ availability and usable player evidence, but there is no match-finished, 60+ or 
   and provisionally finished matches. Match status is information, never an exclusion. Missing rows
   are unknown, not zero; one missing player or fixture must not exclude a whole club. Known
   zero-minute rows stay in the sample. A verified different-club observation fences the spell.
-- Minutes never affect eligibility or recommendation order. If any of the latest five recorded
-  observations is below 60 minutes, the ranking reply may state the opponent and minutes as a
-  neutral factual note only. It is not a risk label, a tie-break or a forecast adjustment.
+- Expected points account for observed playing time. An under-60 note in a pick list is not a
+  separate penalty. For a built squad, a starter needs at least one 60+ minute outing in the
+  latest five recorded current-club matches and sufficient evidence to project points.
 
 Live/provisional figures may change; disclose their state without withholding available data.
 Missing player rows do not become zeroes, and another player's missing row is not a refusal reason.
-Contradictory identity or invalid rows remain unusable. A player without the separate ability
-evidence needed for a rate-based projection remains unranked;
-that is not a 60+ role rule. Passing the current-evidence check is not a calibrated personal
-probability or a guarantee of the next lineup.
+Contradictory identity or invalid rows remain unusable. A player without sufficient evidence for
+an expected-points projection remains unranked. The observed rates are not calibrated personal
+probabilities or a guarantee of the next lineup.
 
 Tools that do not blend still need you to weigh by eye. getPlayerStats shows both seasons under
 their own Data source lines. getPlayerExpectedStats shows this season's fixtures first and fills
@@ -382,15 +377,16 @@ rather than presenting it as the current position.
   ("centre-backs usually get more") as if it were his record.
 - **getDifferentialPicks / getCaptainCandidates** — for pick, differential, or captaincy
   questions. Both first apply the current-evidence checks above, then rank eligible players only
-  on full-fixture expected FPL points (xPts/fixture). Expected points use xG/xA ability, project
-  clean sheets per fixture from the club's expected concession against that opponent at that venue
-  and model DefCon from its action-rate evidence. The two appearance points assume a full fixture.
-  **They do not rank on form, realised points, observed minutes, 60+ rates or expected minutes.**
+  on playing-time-adjusted expected FPL points. Attack uses xG and xA per recorded fixture from
+  a season sample of at least 180 minutes, never per 90. The tools reduce prior-season attack
+  output when the player's current minutes are lower. Appearance points use observed appearance and 60-minute
+  rates. The 60-minute rate also weights the fixture's clean-sheet chance. DefCon uses current
+  action-rate evidence. **Do not rank on form or realised points, or promote a cameo on xG/90.**
   Average FDR from the same captured schedule is a tie-break, followed by ownership; it is never a
   multiplier.
-  Each pick's `CS` bracket lists every fixture in the window with the opponent, venue, clean-sheet
-  chance and projected `xGA`; a fixture shown `n/a` had no club projection and the row is partial.
-  When comparing two defenders, quote those per-fixture chances rather than a season average.
+  When the clean-sheet term applies, its bracket lists the opponent, venue, team clean-sheet
+  chance and projected `xGA`. A leg shown `n/a` had no club projection and the row is partial.
+  Compare player clean-sheet points separately from team clean-sheet chances.
 
   **The headline expected-points total is a horizon total, not a per-fixture figure.** The
   per-fixture expected points are multiplied by every fixture the club actually plays in the next N
@@ -473,11 +469,12 @@ there is no underlying case yet.
   buildSquad. Never assemble a squad yourself. FPL's rules (15 players as 2 GK, 5 DEF, 5 MID,
   3 FWD, at most 3 from one club, inside the budget) cannot be satisfied reliably in prose,
   and a squad with a made-up player or a broken club limit cannot be entered into the game.
-  Every starter must pass the same non-relaxable current-role rule as the primary pick lists,
-  **and must play for a club with at least one fixture in the same editable gameweek window the
-  pick lists count** — the two tools score over exactly the same fixtures. A named ineligible
-  player, or one whose club blanks or cannot be read, may be carried on the bench, but a pin,
-  higher budget, or relaxed template/premium default cannot move them into the XI. The two bench
+  Every starter must pass the current-evidence check, have an expected-points projection, have
+  played at least 60 minutes in one of their last five recorded current-club matches, **and play
+  for a club with at least one fixture in the same editable gameweek window the pick lists count**. The two tools score over
+  exactly the same fixtures. A named ineligible player, or one whose club blanks or cannot be
+  read, may be carried on the bench, but a pin, higher budget, or relaxed template/premium
+  default cannot move them into the XI. The two bench
   labels mean different things and must not be merged: "0.00 xPts (no fixtures in GWa–b)" is a
   real zero for a club that plays nothing in the window, while "xPts n/a (horizon unknown: ...)"
   means the schedule could not establish that club's fixtures at all. Unknown projections print

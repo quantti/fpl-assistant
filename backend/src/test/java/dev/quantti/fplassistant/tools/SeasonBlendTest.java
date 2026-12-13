@@ -91,6 +91,22 @@ class SeasonBlendTest {
     }
 
     @Test
+    void tinyCurrentAttackSampleCannotTurnAnOldStarterIntoARecommendedCameo() {
+        Map<String, Object> cameo = season(2, 4, 20.0, 0, null, null, 0);
+        cameo.putAll(Map.of("expected_minutes", 2.0, "appearance_rate", 0.5, "sixty_rate", 0.0,
+                "xg_per_fixture", 0.5, "xa_per_fixture", 0.0));
+        Map<String, Object> previous = season(30, 2400, 0.9, 0, null, null, 0);
+        previous.putAll(Map.of("expected_minutes", 80.0, "xg_per_fixture", 0.8, "xa_per_fixture", 0.0));
+
+        assertThat(SeasonBlend.blend(cameo, null).metrics()).doesNotContainKey("xg_per_fixture");
+        Map<String, Object> projected = SeasonBlend.blend(cameo, previous).metrics();
+        assertThat(projected).containsEntry("attack_current_weight", 0.0)
+                .containsEntry("appearance_rate", 0.5).containsEntry("sixty_rate", 0.0);
+        assertThat(ExpectedPoints.numeric(projected.get("xg_per_fixture")))
+                .isCloseTo(0.02, within(1e-9));
+    }
+
+    @Test
     void sideSplitsAPrefixedQueryRow() {
         Map<String, Object> row = new HashMap<>();
         row.put("web_name", "Ferreira");

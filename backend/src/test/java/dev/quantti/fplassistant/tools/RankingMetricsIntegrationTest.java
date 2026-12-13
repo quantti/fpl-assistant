@@ -644,7 +644,7 @@ class RankingMetricsIntegrationTest {
     }
 
     @Test
-    void primaryListsKeepUnderSixtyAndKnownZeroPlayersWhenOtherEvidenceIsComplete() {
+    void primaryListsSkipCameoOnlySamplesAndCountKnownZeroInThePlayingTimeEstimate() {
         int reliable = PLAYER;
         int cameo = PLAYER + 1;
         int doubtful = PLAYER + 2;
@@ -668,7 +668,7 @@ class RankingMetricsIntegrationTest {
         List<Integer> zeroFixtures = finishFixturesAvoiding(zeroClub, 3, candidateClubs, 60);
         for (int index = 0; index < zeroFixtures.size(); index++) {
             seedPfsStats(zero, zeroFixtures.get(index), index == 0 ? 0 : 90,
-                    zeroClub, 20, 2.0);
+                    zeroClub, index == 0 ? 0 : 20, index == 0 ? 0 : 2.0);
         }
         seedPreviousRegular(zero, "LostRole", 3);
 
@@ -690,11 +690,10 @@ class RankingMetricsIntegrationTest {
 
         for (String result : List.of(differentials, captains)) {
             assertThat(result).contains(" Reliable (")
-                    .contains(" Cameo (")
+                    .doesNotContain(" Cameo (")
                     .contains("expected points/fixture")
-                    .contains("minutes note: 20 minutes vs")
                     .contains(" LostRole (")
-                    .contains("minutes note: 0 minutes vs")
+                    .contains("60.0 recent min/fixture | appearance 1.33", "minutes note: 0 minutes vs")
                     .contains("complete FPL schedule capture at " + CAPTURED_AT)
                     .contains("availability risk 1")
                     .doesNotContain(" Doubtful (")

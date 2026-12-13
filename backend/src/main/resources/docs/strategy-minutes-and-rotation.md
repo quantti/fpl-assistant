@@ -6,10 +6,8 @@ valid_from: 2026-09-20
 
 # FPL Minutes Facts and the 60-Minute Rule
 
-Reference for explaining FPL's scoring boundary without turning observed playing time into a
-recommendation rule. The ranking tools order players only by full-fixture expected FPL points.
-They do not reduce a score, break a tie, exclude a player or restrict a generated XI because of
-minutes.
+The ranking tools order players by expected FPL points adjusted for observed playing time.
+A player who typically makes a brief appearance does not get credit for playing a full match.
 
 ## What the official 60-minute boundary means
 
@@ -35,25 +33,19 @@ small historical sample.
 
 Primary pick lists and generated-squad XIs require fresh availability and complete current-season,
 current-club evidence. That protects against stale captures, mismatched identity or club,
-pending/missing records and contradictory data. It is not a minutes threshold.
+pending/missing records and contradictory data. A squad starter also needs at least one 60-minute
+outing in the latest five recorded current-club fixtures and a usable points projection.
 
-When the latest **five complete observed fixtures** contain an appearance below 60 minutes, a pick
-row may carry a neutral fact such as: “Tielemans recorded 45 minutes vs Everton on 20 September.”
-
-- The note may include every under-60 observation in those five fixtures, including a known
-  zero-minute appearance.
-- It must not be described as a minutes risk, rotation penalty, eligibility failure, projection
-  adjustment or a reason one player outranks another.
-- Do not infer why the player had fewer minutes. The evidence does not distinguish tactics,
-  fitness, a red card or a tactical substitution.
-- Do not invent an expected-minutes value, a start probability or a 60-minute probability.
+A pick row can note an under-60 result, including a known zero, from those five observations. The
+note does not impose a separate penalty. Do not infer why the player had fewer minutes or report
+historical rates as calibrated probabilities for the next match.
 
 ## How to explain a recommendation
 
-Explain a recommendation with the displayed expected FPL-points components: xG/xA ability,
-fixture-specific clean-sheet probability, defensive contribution, the club's editable fixture
-population and FDR only where the tool uses it. Realised points and observed minutes do not alter
-the order.
+Explain the displayed xPts components. The appearance rate and the 60-minute rate drive appearance
+points; the latter also weights fixture-specific clean-sheet points. Attack uses xG and xA per
+recorded fixture from a season sample of at least 180 minutes, not per 90. Factor in defensive
+contribution and the club's editable fixtures. Realised points do not change the order.
 
 Availability news remains relevant: do not recommend a player marked doubtful, injured, suspended
 or otherwise unavailable as though they were fit. A fit status still does not guarantee a start.
@@ -62,8 +54,9 @@ rewriting the rank or claiming certainty about the next lineup.
 
 ## Season changes and incomplete data
 
-Previous-season ability can inform a blended expected-points estimate, but it cannot certify a
-current role. A missing or incoherent current-season record is unjudged rather than evidence of
+Previous-season attacking output can inform expected points, but it is reduced when current
+playing time is lower. It cannot certify a current role. A missing or incoherent current-season
+record is unjudged rather than evidence of
 poor football. Do not fill a list with an unavailable or unjudged player merely because an old
 season was strong.
 
